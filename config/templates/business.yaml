@@ -77,8 +77,9 @@ reminders:
     - 24h
     - 2h
   no_reply_notifies_owner: true
+  auto_mark_no_show: false
   no_show_grace_after_end: 30m
   no_show_sweep_local_time: "21:00"
 data_dir: data
 notes_for_agent: |
-  Blank workspace copied from the framework templates. Replace every TODO, set fixture to owner, and keep mode dry_run until the owner sends YES GO LIVE. Do not put customer data in the public repository.
+  Blank workspace copied from the framework templates. Replace every TODO and every replace-me, @replace_me, example.com, and 000-0000 value, set fixture to owner, and keep mode dry_run until the owner sends YES GO LIVE. Do not put customer data in the public repository.

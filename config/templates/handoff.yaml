@@ -1,8 +1,12 @@
 schema_version: 1
 channels:
-  - type: x_dm
-    target: "@replace_owner"
-    note: "Replace with the owner's personal handle, not the shop account, and add x_user_id after the setup read test. Commands from a customer thread never count."
+  - type: grok_chat
+    target: "owner chat"
+    note: "The owner's own chat with Grok Bot. Owner notifications always go here, and commands are accepted here."
+  # Optional extra channels, added only when the owner gives them:
+  #   - type: x_dm      target "@owner_handle"   (the owner's personal account, not the shop; add x_user_id after the X read test)
+  #   - type: email     target "owner@shop.jp"   (notify only, and only if a mail connector can send)
+  #   - type: phone     target "+81-3-0000-0000" (shown to the owner's records; the agent cannot call)
 hours:
   timezone: Asia/Tokyo
   inside_hours_wait_minutes: 30

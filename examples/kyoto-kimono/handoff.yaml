@@ -1,5 +1,8 @@
 schema_version: 1
 channels:
+  - type: grok_chat
+    target: "owner chat"
+    note: "The owner's chat with Grok Bot. Notifications always go here."
   - type: x_dm
     target: "@owner_demo"
     x_user_id: "66000001"

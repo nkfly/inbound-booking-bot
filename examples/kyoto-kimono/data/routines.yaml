@@ -46,4 +46,50 @@ items:
     grok_routine_ref: ""
     instruction: |
       Fictional dry_run sample. Do not message anyone.
-      A live daily sweep marks a confirmed booking as a no-show only after the slot end plus the configured grace, when arrival is still unknown, then notifies the owner and the customer with the no-show template. It never charges a fee.
+      A live daily sweep follows Daily sweep in docs/runtime.md: it expires old holds, completes arrived visits, and, because auto_mark_no_show is false, asks the owner with owner_arrival_unmarked instead of marking a no-show itself. It never charges a fee.
+  - id: BK-2026-0002-24h
+    kind: reminder
+    booking_id: BK-2026-0002
+    offset_before: 24h
+    run_at_local: "2026-12-02T11:00:00"
+    timezone: Asia/Tokyo
+    status: sent
+    repeat: none
+    grok_routine_ref: ""
+    instruction: |
+      Fictional sample. Do not send an X message from this example workspace.
+      You are running an inbound-booking-bot reminder.
+      Framework: <checkout path>
+      Workspace: <workspace path>/kyo-nishiki
+      Booking: BK-2026-0002
+      Offset: 24h
+      Read AGENT.md and docs/runtime.md in the framework. If mode is not live, stop.
+      If the booking status is not confirmed, mark this routine skipped and stop.
+      If the conversation has ai_paused true, mark this routine skipped, tell the owner, and stop.
+      If an earlier reminder for this booking is still sent with no customer reply, set it no_reply and send owner_reminder_no_reply.
+      Send the reminder template in the customer's language by X direct message only. {place} is the FAQ access answer in that language.
+      Append audit.jsonl and set the routine and the reminder to sent.
+      Do not cancel if they stay silent.
+  - id: BK-2026-0002-2h
+    kind: reminder
+    booking_id: BK-2026-0002
+    offset_before: 2h
+    run_at_local: "2026-12-03T09:00:00"
+    timezone: Asia/Tokyo
+    status: cancelled
+    repeat: none
+    grok_routine_ref: ""
+    instruction: |
+      Fictional sample. Do not send an X message from this example workspace.
+      You are running an inbound-booking-bot reminder.
+      Framework: <checkout path>
+      Workspace: <workspace path>/kyo-nishiki
+      Booking: BK-2026-0002
+      Offset: 2h
+      Read AGENT.md and docs/runtime.md in the framework. If mode is not live, stop.
+      If the booking status is not confirmed, mark this routine skipped and stop.
+      If the conversation has ai_paused true, mark this routine skipped, tell the owner, and stop.
+      If an earlier reminder for this booking is still sent with no customer reply, set it no_reply and send owner_reminder_no_reply.
+      Send the reminder template in the customer's language by X direct message only. {place} is the FAQ access answer in that language.
+      Append audit.jsonl and set the routine and the reminder to sent.
+      Do not cancel if they stay silent.

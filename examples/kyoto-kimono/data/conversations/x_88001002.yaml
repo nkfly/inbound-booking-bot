@@ -1,119 +1,44 @@
 schema_version: 1
 conversation_id: "x:88001002"
 channel: x_dm
-x_dm_conversation_id: "77000001-88001002"
 customer:
   x_user_id: "88001002"
-  handle: "@mei_trip_demo"
+  handle: "@mei_demo"
   display_name: "Mei"
 detected_language: zh-TW
 preferred_language: zh-TW
-state: closed
+state: active_ai
 ai_paused: false
 paused_reason: ""
 disclosure_sent: true
 active_booking_id: ""
-last_inbound_message_id: "m-customer-3"
-reminder_consent: false
-opt_out:
-  opted_out: true
-  at: "2026-11-30T23:21:00+09:00"
-moderation:
-  status: none
-delivery:
-  status: ok
+last_inbound_message_id: "m-c2"
 collected:
-  intent: booking
-  date: "2026-12-20"
-  party_size: 2
+  intent: faq
 history:
-  - id: m-customer-1
-    at: "2026-11-30T23:05:00+09:00"
+  - id: m-c1
+    at: "2026-11-30T13:00:00+09:00"
     role: customer
-    channel: x_public
-    x_event_id: "1863000000000000201"
-    text: "@kyonishiki_demo 請問 12/20 下午兩位可以租和服嗎？"
-  - id: m-assistant-1
-    at: "2026-11-30T23:10:00+09:00"
-    role: assistant
-    channel: x_public
-    outbound_id: out-m-customer-1-1
     text: |
-      這是店家 AI 助理的自動回覆。為了保護您的個人資料，請改用私訊聯絡這個帳號，我們會在私訊繼續。請不要在這裡留下姓名或聯絡方式。
-  - id: m-customer-2
-    at: "2026-11-30T23:15:00+09:00"
+      請問和服出租多少錢？可以刷卡嗎？
+  - id: m-a1
+    at: "2026-11-30T13:00:20+09:00"
+    role: assistant
+    text: |
+      這則即時回覆是由 AI 產生的，不是人員親手輸入的。
+      您可以繼續用 AI 詢問或預約，也可以改請店主回覆並稍候。若需要人員，請回覆「請真人回覆」或 HUMAN。
+      和服出租（標準）每人 5500 日圓，含拍照散步每人 9900 日圓，都在店裡支付。這個助理不算總額，也不收款。這間店是虛構的。
+      請在店裡以現金或櫃台刷卡付款。這個階段不收訂金。請不要在這段對話傳送卡號、禮物卡代碼或密碼。
+  - id: m-c2
+    at: "2026-11-30T13:03:00+09:00"
     role: customer
-    channel: x_dm
-    x_event_id: "1863000000000000203"
-    text: "你好，我想預約 12/20 下午，兩位。"
-  - id: m-assistant-2
-    at: "2026-11-30T23:16:00+09:00"
-    role: assistant
-    channel: x_dm
-    outbound_id: out-m-customer-2-1
     text: |
-      這裡是店家的 AI 助理。這則訊息由 AI 產生，不是人員親手輸入的。
-      您可以繼續用 AI 詢問或預約，也可以改請店主回覆並稍候。若需要人員，請回覆「請真人回覆」或 HUMAN。若不想再收到這個帳號的自動訊息，請回覆 STOP。
-      我可以協助預約。我還沒有查空位。請問 2026-12-20 想從幾點開始，要選哪個方案？
-  - id: m-customer-3
-    at: "2026-11-30T23:20:00+09:00"
-    role: customer
-    channel: x_dm
-    x_event_id: "1863000000000000205"
-    text: "STOP"
-  - id: m-assistant-3
-    at: "2026-11-30T23:21:00+09:00"
+      那可以先付訂金嗎？我的卡號是 [payment data removed]
+  - id: m-a2
+    at: "2026-11-30T13:03:20+09:00"
     role: assistant
-    channel: x_dm
-    outbound_id: out-m-customer-3-1
     text: |
-      了解。這個帳號之後不會再傳自動訊息給您。您已有的預約不會改變，店主必要時可能會直接聯絡您。若您再傳訊息過來，AI 助理會回覆。
-outbox:
-  - id: out-m-customer-1-1
-    turn: t-m-customer-1
-    in_reply_to:
-      - m-customer-1
-    kind: public_reply
-    part: 1
-    parts: 1
-    status: sent
-    send_mode: owner_approves_each
-    templates:
-      - public_reply
-    created_at: "2026-11-30T23:06:00+09:00"
-    updated_at: "2026-11-30T23:10:00+09:00"
-    sent_at: "2026-11-30T23:10:00+09:00"
-    x_event_id: "1863000000000000202"
-  - id: out-m-customer-2-1
-    turn: t-m-customer-2
-    in_reply_to:
-      - m-customer-2
-    kind: reply
-    part: 1
-    parts: 1
-    status: sent
-    send_mode: owner_approves_each
-    templates:
-      - ai_disclosure
-      - ai_or_human
-    created_at: "2026-11-30T23:15:30+09:00"
-    updated_at: "2026-11-30T23:16:00+09:00"
-    sent_at: "2026-11-30T23:16:00+09:00"
-    x_event_id: "1863000000000000204"
-  - id: out-m-customer-3-1
-    turn: t-m-customer-3
-    in_reply_to:
-      - m-customer-3
-    kind: reply
-    part: 1
-    parts: 1
-    status: sent
-    send_mode: owner_approves_each
-    templates:
-      - opt_out_ack
-    created_at: "2026-11-30T23:20:30+09:00"
-    updated_at: "2026-11-30T23:21:00+09:00"
-    sent_at: "2026-11-30T23:21:00+09:00"
-    x_event_id: "1863000000000000206"
-updated_at: "2026-11-30T23:21:00+09:00"
+      請不要在這段對話傳送卡號、禮物卡代碼或密碼。店家不會在這裡跟您索取。
+      請在店裡以現金或櫃台刷卡付款。這個階段不收訂金。請不要在這段對話傳送卡號、禮物卡代碼或密碼。
+updated_at: "2026-11-30T13:03:20+09:00"
 fictional_sample: true

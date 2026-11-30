@@ -52,18 +52,25 @@ Where the owner is reached and when they answer. Hours here are human-reply hour
 | `confirmed` | The shop has accepted, and any required external write succeeded. |
 | `cancelled` | Customer or shop cancelled. File is kept. |
 | `completed` | Owner marked the customer arrived and the visit is over. |
-| `no_show` | Grace passed, or the owner marked it. |
+| `no_show` | The owner marked it, or the sweep did with `auto_mark_no_show: true`. |
 | `failed` | External write failed, or the owner rejected it. The customer was told it is not confirmed. |
+| `expired` | A `held_local` hold passed `hold.expires_at`, or a re-check lost the slot. It no longer blocks the slot. |
 
-`external_reservation` says what happened on the outside site. `not_submitted` means you never sent it. `release_status: pending_owner` means the customer cancelled and the site may still list them.
+`external_reservation` says what happened on the outside site. `not_submitted` means you never sent it. `release_status: pending_owner` means the customer cancelled and the site may still list them; `released` means the owner or you removed it.
 
-The worked example is `examples/kyoto-kimono/data/bookings/BK-2026-0001.yaml`.
+`owner_approval.required` is true when `require_owner_approval_before_external_booking` is true or the source's `book.method` is `handoff`.
+
+A reminder entry points at a routine in `data/routines.yaml` by `routine_id`. A reminder whose offset had already passed when the booking was confirmed is `skipped` with an empty `routine_id`.
+
+The worked examples are `examples/kyoto-kimono/data/bookings/` and `examples/tokyo-salon/data/bookings/`.
 
 ## Conversation
 
-One file per X user. `disclosure_sent` becomes true when the first assistant direct message is stored, and that message must start with the disclosure template. A public reply does not count. Each customer message keeps its X event id in `x_event_id`; an event id that is already stored is never handled again. `last_inbound_message_id` is the newest customer message.
+One file per X user. `disclosure_sent` becomes true when the first assistant direct message is stored, and that message must start with the disclosure template. A public reply does not count. A flagged thread can be paused before any assistant message; it stays `disclosure_sent: false`. Each customer message keeps its X event id in `x_event_id`; an event id that is already stored is never handled again. `last_inbound_message_id` is the newest customer message.
 
-`collected` is the scratch copy of the booking fields. The booking file is the record after a hold exists.
+`detected_language` is what the customer wrote, as a locale code, even when that language is not enabled (`ko`). `preferred_language` is an enabled customer language or empty. The first assistant message is in `preferred_language`, else `detected_language` if enabled, else `customer_default`.
+
+`collected` is the scratch copy of the booking fields. The booking file is the record after a hold exists. `active_booking_id` is the latest booking on the thread, whatever its status.
 
 Each history item may carry `channel` (`x_dm` or `x_public`), `x_event_id`, `outbound_id` (assistant messages), `edited_by_owner`, and `no_reply_reason` (customer messages the bot deliberately did not answer).
 
@@ -89,15 +96,15 @@ A `sent` item appears exactly once in `history` with the same `outbound_id`, hol
 
 ## Availability check
 
-One file per check, written before you announce the result. `evidence` is a quotation of the page, calendar, or the owner's reply. The example check is marked fictional on purpose.
+One file per check, written before you announce the result. `CHK-YYYYMMDD-NNNN` uses the date the check ran in `business.timezone` and the next number for that date. `evidence` is a quotation of the page, calendar, or the owner's reply. The example check is marked fictional on purpose.
 
 ## Routines
 
-`data/routines.yaml` is the ledger of Grok Bot routines. `kind: reminder` points at one booking and one offset; `shifted_for_quiet_hours: true` means it was moved earlier out of `x.quiet_hours`. `kind: no_show_sweep` repeats daily. `kind: x_poll` repeats on an interval of `every_minutes`. `grok_routine_ref` is empty until the routine tool returns an id. An empty ref means it is not actually scheduled.
+`data/routines.yaml` is the ledger of Grok Bot routines. `kind: reminder` points at one booking and one offset; `shifted_for_quiet_hours: true` means it was moved earlier out of `x.quiet_hours`. `kind: no_show_sweep` repeats daily and runs the whole **Daily sweep** in `docs/runtime.md`. `kind: x_poll` repeats on an interval of `every_minutes`. `grok_routine_ref` is empty until the routine tool returns an id. An empty ref means it is not actually scheduled.
 
 ## Setup status
 
-`data/setup-status.yaml` remembers the gates in `docs/setup.md` so a later session can resume.
+`data/setup-status.yaml` remembers the gates in `docs/setup.md` so a later session can resume. The blank template ships it with every gate `not_started`, along with an empty `routines.yaml` and `audit.jsonl`.
 
 ## Audit
 
@@ -109,4 +116,8 @@ To change wording for one shop, copy the whole locale file from `templates/messa
 
 ## Retention
 
-Keep bookings through the visit and the no-show window. When a customer asks you to delete their details, delete or blank the name, contact, history text, and outbox `text` in their conversation and in bookings that contain them, within 24 hours, and append an audit action `privacy.deleted` with ids only. Say that you will do it, then do it, then confirm. The owner remains the party responsible for the personal data. See `docs/safety.md`.
+Keep bookings through the visit and the no-show window. When a customer asks you to delete their details, within 24 hours replace the name, contact, requests, `collected` values, every history `text`, and every outbox `text` in their conversation and bookings with `[deleted]`, and append an audit action `privacy.deleted` with ids only. The files stay valid that way. Say that you will do it, then do it, then confirm. The owner remains the party responsible for the personal data. See `docs/safety.md`.
+
+## Sharing a workspace
+
+Never publish an owner workspace. To share one for a bug report or as a new example, copy it and make the copy fictional: replace every name, handle, contact, address, and URL with invented ones (`example.com`, `@…_demo`); set `fixture: example`, `mode: dry_run`, `x.connected: false`, `x.read_test` back to `not_run`, `go_live` back to empty, and the `x_connector` and `go_live` gates to `skipped_dry_run` and `not_started`; mark the safety acknowledgement, bookings, conversations, checks, routine ledger, and `x-sync.yaml` as fictional (`fictional_sample: true`, `"sample": true`, and "fictional" in `notes_for_agent`, `safety_ack.note`, and check `evidence`). `examples/tokyo-salon/` was made this way from the walkthrough in `docs/walkthroughs/tokyo-salon.md`.

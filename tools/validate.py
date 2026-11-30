@@ -7,8 +7,9 @@ Uses only the Python standard library. Run from anywhere:
     python3 tools/validate.py examples/kyoto-kimono
     python3 tools/validate.py --self-test
 
-No arguments check the framework tree, message and setup catalogs, the blank
-template workspace, the Kyoto example, and the negative self-tests.
+No arguments check the framework tree, message and setup catalogs, references
+in the docs, the blank template workspace, every example under examples/, and
+the negative self-tests.
 """
 
 from __future__ import annotations
@@ -195,9 +196,6 @@ X_AUDIT_ACTIONS = {
     "x.public_reply.skipped",
     "x.opt_out",
     "x.opt_in_resumed",
-    "x.spam_ignored",
-    "x.abuse_paused",
-    "x.automated_sender_paused",
     "x.owner_manual_reply_detected",
     "x.rate_limited",
     "x.backoff.cleared",
@@ -218,6 +216,18 @@ BIO_LIMIT = 160
 CUSTOMER_TEMPLATE_LIMIT = 1000
 URL_RE = re.compile(r"https?://\S+")
 ID_DIGITS_RE = re.compile(r"^[0-9-]+$")
+PLACEHOLDER_VALUES = (
+    (re.compile(r"^replace-me$"), "a replace-me id"),
+    (re.compile(r"^@replace_me$", re.I), "the @replace_me handle"),
+    (re.compile(r"^https?://(www\.)?example\.(com|org|net)(/|$)", re.I), "an example.com URL"),
+    (re.compile(r"^000-0000$"), "postal code 000-0000"),
+)
+
+DOC_PATH_PREFIXES = ("docs/", "config/", "templates/", "examples/", "tools/")
+DOC_ROOT_FILES = {"AGENT.md", "README.md", "README.ja.md", "README.zh-TW.md", "LICENSE", "framework.yaml"}
+SNAKE_RE = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$")
+BACKTICK_RE = re.compile(r"`([^`\n]+)`")
+DOC_KEY_ALLOWLIST = {"api_key", "access_token", "card_number", "user_id"}
 
 REMINDER_STATUS_FOR_ROUTINE = {
     "scheduled": {"scheduled"},
@@ -255,10 +265,16 @@ def full_check() -> list[str]:
     errors: list[str] = []
     errors.extend(prefix("framework", check_framework()))
     errors.extend(prefix("catalogs", check_catalogs()))
+    errors.extend(prefix("docs", check_doc_references()))
     errors.extend(validate_workspace(ROOT / "config" / "templates"))
-    errors.extend(validate_workspace(ROOT / "examples" / "kyoto-kimono"))
+    for example in example_workspaces():
+        errors.extend(validate_workspace(example))
     errors.extend(prefix("self-test", self_test()))
     return errors
+
+
+def example_workspaces() -> list[Path]:
+    return sorted(path.parent for path in (ROOT / "examples").glob("*/business.yaml"))
 
 
 def prefix(scope: str, errors: list[str]) -> list[str]:
@@ -545,6 +561,105 @@ def check_catalogs() -> list[str]:
     for required in ("en", "ja", "zh-TW"):
         if required not in ids:
             errors.append(f"catalog is missing required locale {required}")
+    return errors
+
+
+def doc_files() -> list[Path]:
+    files = [ROOT / name for name in ("AGENT.md", "README.md", "README.ja.md", "README.zh-TW.md")]
+    files.extend(sorted((ROOT / "docs").rglob("*.md")))
+    files.extend(sorted((ROOT / "examples").glob("*/README.md")))
+    return [path for path in files if path.is_file()]
+
+
+def known_identifiers() -> set[str]:
+    names: set[str] = set(DOC_KEY_ALLOWLIST)
+
+    def walk_schema(node: object) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "properties" and isinstance(value, dict):
+                    names.update(value)
+                if key in ("enum", "const"):
+                    for item in value if isinstance(value, list) else [value]:
+                        if isinstance(item, str):
+                            names.add(item)
+                walk_schema(value)
+        elif isinstance(node, list):
+            for item in node:
+                walk_schema(item)
+
+    def walk_yaml(node: object) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                names.add(key)
+                if key == "id" and isinstance(value, str):
+                    names.add(value)
+                walk_yaml(value)
+        elif isinstance(node, list):
+            for item in node:
+                walk_yaml(item)
+
+    for path in (ROOT / "config" / "schemas").glob("*.json"):
+        try:
+            walk_schema(load_json(path))
+        except (OSError, json.JSONDecodeError):
+            continue
+    yaml_paths = [ROOT / "framework.yaml"]
+    yaml_paths.extend((ROOT / "templates").rglob("*.yaml"))
+    yaml_paths.extend((ROOT / "config" / "templates").rglob("*.yaml"))
+    for path in yaml_paths:
+        try:
+            walk_yaml(load_yaml(str(path)))
+        except (OSError, YamlError):
+            continue
+    return names
+
+
+def check_doc_references() -> list[str]:
+    """Backticked paths must exist, backticked snake_case names must be real keys,
+    and every message and setup key must be named somewhere in the docs."""
+    errors: list[str] = []
+    try:
+        messages = load_catalog(ROOT / "templates" / "messages")
+        prompts = load_catalog(ROOT / "templates" / "setup")
+    except (OSError, YamlError, ValueError) as exc:
+        return [str(exc)]
+    known = known_identifiers()
+    known.update(messages["placeholders"])
+    known.update(prompts["placeholders"])
+    for names in list(messages["placeholders"].values()) + list(prompts["placeholders"].values()):
+        known.update(names)
+    mentioned: dict[Path, set[str]] = {}
+    for path in doc_files():
+        rel = str(path.relative_to(ROOT))
+        text = path.read_text(encoding="utf-8")
+        spans = set(BACKTICK_RE.findall(text))
+        mentioned[path] = spans
+        for span in sorted(spans):
+            token = span.strip()
+            if any(char in token for char in "<>*…") or " " in token:
+                continue
+            if token.startswith(DOC_PATH_PREFIXES) or token in DOC_ROOT_FILES:
+                if "{" in token:
+                    continue
+                target = token.split("#", 1)[0].rstrip("/")
+                if not (ROOT / target).exists():
+                    errors.append(f"{rel}: `{token}` does not exist")
+                continue
+            bare = token[1:-1] if token.startswith("{") and token.endswith("}") else token
+            if SNAKE_RE.fullmatch(bare) and bare not in known:
+                errors.append(f"{rel}: `{token}` is not a known key, field, or value")
+    procedure_docs = [ROOT / "AGENT.md"] + sorted((ROOT / "docs").glob("*.md"))
+    procedure_spans: set[str] = set()
+    for path in procedure_docs:
+        procedure_spans |= mentioned.get(path, set())
+    for key in sorted(messages["placeholders"]):
+        if key not in procedure_spans:
+            errors.append(f"message key {key} is not referenced by AGENT.md or docs/*.md")
+    setup_spans = mentioned.get(ROOT / "docs" / "setup.md", set())
+    for key in sorted(prompts["placeholders"]):
+        if key not in setup_spans:
+            errors.append(f"setup prompt {key} is not referenced by docs/setup.md")
     return errors
 
 
@@ -840,8 +955,21 @@ def cross_check_config(display, business, inventory, faq, handoff, catalog) -> l
         if locale not in locales:
             errors.append(f"{display}: customer language {locale} has no message catalog")
     zone = business.get("timezone")
-    if isinstance(zone, str) and zone not in available_timezones():
+    zones = available_timezones()
+    if isinstance(zone, str) and zones and zone not in zones:
         errors.append(f"{display}: unknown timezone {zone}")
+    x_block = business.get("x") if isinstance(business.get("x"), dict) else {}
+    profile = business.get("business") if isinstance(business.get("business"), dict) else {}
+    if "x_handle" in profile and profile.get("x_handle") != x_block.get("handle"):
+        errors.append(f"{display}: business.x_handle must equal x.handle")
+    if fixture == "owner":
+        for name, document in (
+            ("business.yaml", business),
+            ("inventory.yaml", inventory),
+            ("faq.yaml", faq),
+            ("handoff.yaml", handoff),
+        ):
+            errors.extend(find_placeholder_values(document, f"{display}/{name}"))
     if fixture in {"template", "example"} and mode != "dry_run":
         errors.append(f"{display}: fixture {fixture} must stay mode dry_run")
     if mode == "live":
@@ -1001,6 +1129,23 @@ def valid_timestamp(value: str) -> bool:
     except ValueError:
         return False
     return True
+
+
+def find_placeholder_values(value: object, path: str) -> list[str]:
+    errors: list[str] = []
+    if isinstance(value, str):
+        for pattern, label in PLACEHOLDER_VALUES:
+            if pattern.search(value.strip()):
+                errors.append(f"{path}: still has {label}; replace it with the shop's real value")
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if key in ("notes_for_agent", "note", "notes"):
+                continue
+            errors.extend(find_placeholder_values(item, f"{path}.{key}"))
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            errors.extend(find_placeholder_values(item, f"{path}[{index}]"))
+    return errors
 
 
 def find_todos(value: object, path: str, found: list[str]) -> None:
@@ -1257,6 +1402,8 @@ def check_handoff(display: str, handoff: dict, needed_locales: list, catalog: se
                 errors.append(f"{display}: owner command {name} must include {token}")
     channels = handoff.get("channels")
     if isinstance(channels, list):
+        if not any(isinstance(item, dict) and item.get("type") == "grok_chat" for item in channels):
+            errors.append(f"{display}: handoff.yaml needs a grok_chat channel; owner notifications always go to the owner chat")
         for index, channel in enumerate(channels):
             if not isinstance(channel, dict):
                 continue
@@ -1343,6 +1490,16 @@ def validate_data(display, workspace, data_dir, business, inventory, catalog) ->
         ]
         if not any(str(item.get("grok_routine_ref") or "").strip() for item in polls):
             errors.append(f"{display}: mode live requires a scheduled x_poll routine with a grok_routine_ref")
+    routine_ids = set()
+    if isinstance(routines, dict) and isinstance(routines.get("items"), list):
+        routine_ids = {item.get("id") for item in routines["items"] if isinstance(item, dict)}
+    for path, booking in bookings.items():
+        for item in booking.get("reminders") or []:
+            if isinstance(item, dict) and item.get("routine_id") and item["routine_id"] not in routine_ids:
+                errors.append(
+                    f"{display}/{path.relative_to(workspace)}: reminder {item.get('id')} points at routine "
+                    f"{item['routine_id']}, which is not in data/routines.yaml"
+                )
     status_path = data_dir / "setup-status.yaml"
     if status_path.is_file():
         try:
@@ -1408,16 +1565,30 @@ def check_booking(rel, path, booking, business, inventory, offerings, sources) -
     approval = booking.get("owner_approval") if isinstance(booking.get("owner_approval"), dict) else {}
     if approval_required is True and approval.get("required") is not True:
         errors.append(f"{rel}: owner approval is required by business safety settings")
+    source = sources.get(booking.get("source_id"))
+    book_method = ((source or {}).get("book") or {}).get("method") if isinstance(source, dict) else None
+    if book_method == "handoff" and approval.get("required") is not True:
+        errors.append(f"{rel}: a handoff source always needs owner approval")
     status = booking.get("status")
     if status == "confirmed" and approval.get("required") is True and approval.get("status") != "approved":
         errors.append(f"{rel}: a confirmed booking needs owner_approval.status approved")
     if status == "pending_owner" and approval.get("status") != "pending":
         errors.append(f"{rel}: pending_owner bookings need owner_approval.status pending")
+    if approval.get("status") == "rejected" and status != "failed":
+        errors.append(f"{rel}: an owner rejection leaves the booking failed")
     if status == "no_show" and (booking.get("arrival") or {}).get("status") != "no_show":
         errors.append(f"{rel}: no_show status requires arrival.status no_show")
+    if status == "completed" and (booking.get("arrival") or {}).get("status") != "arrived":
+        errors.append(f"{rel}: completed status requires arrival.status arrived")
+    external = booking.get("external_reservation") if isinstance(booking.get("external_reservation"), dict) else {}
+    if status == "cancelled" and book_method == "handoff" and external.get("release_status") == "not_needed":
+        errors.append(f"{rel}: a cancelled handoff booking needs the owner to release it (release_status pending_owner or released)")
     reminders = booking.get("reminders") or []
-    if status in {"held_local", "pending_owner", "failed"} and reminders:
+    if status in {"held_local", "pending_owner", "failed", "expired"} and reminders:
         errors.append(f"{rel}: reminders start only after the booking is confirmed")
+    for index, item in enumerate(reminders):
+        if isinstance(item, dict) and item.get("status") != "skipped" and not item.get("routine_id"):
+            errors.append(f"{rel}: reminders[{index}] needs a routine_id unless it is skipped")
     if status == "confirmed":
         offsets = (business.get("reminders") or {}).get("offsets_before") or []
         found = [item.get("offset_before") for item in reminders if isinstance(item, dict)]
@@ -1472,10 +1643,12 @@ def check_conversation(rel, path, conversation, business, bookings, catalog) -> 
     if conversation.get("conversation_id") != f"x:{user_id}":
         errors.append(f"{rel}: conversation_id must be x:<x_user_id>")
     languages = (business.get("languages") or {}).get("customers") or []
-    for field in ("detected_language", "preferred_language"):
-        value = conversation.get(field)
-        if value not in languages and value not in ("", None):
-            errors.append(f"{rel}: {field} {value} is not an enabled customer language")
+    preferred = conversation.get("preferred_language")
+    if preferred not in languages and preferred not in ("", None):
+        errors.append(f"{rel}: preferred_language {preferred} is not an enabled customer language")
+    detected = conversation.get("detected_language")
+    if detected not in ("", None) and (not isinstance(detected, str) or LOCALE_RE.fullmatch(detected) is None):
+        errors.append(f"{rel}: detected_language must be a locale code such as en, ja, zh-TW, or ko")
     state = conversation.get("state")
     paused = conversation.get("ai_paused")
     if state == "human_paused" and paused is not True:
@@ -1484,9 +1657,12 @@ def check_conversation(rel, path, conversation, business, bookings, catalog) -> 
         errors.append(f"{rel}: ai_paused is only for human_paused")
     if paused is True and not str(conversation.get("paused_reason") or "").strip():
         errors.append(f"{rel}: paused_reason is required while AI is paused")
-    if state != "new" and conversation.get("disclosure_sent") is not True:
-        errors.append(f"{rel}: disclosure_sent must be true once the conversation leaves new")
     history = conversation.get("history") if isinstance(conversation.get("history"), list) else []
+    has_assistant = any(isinstance(item, dict) and item.get("role") == "assistant" for item in history)
+    if has_assistant and conversation.get("disclosure_sent") is not True:
+        errors.append(f"{rel}: disclosure_sent must be true once an assistant message exists")
+    if state not in ("new", "human_paused") and not has_assistant:
+        errors.append(f"{rel}: state {state} needs an assistant message; only a paused thread may have none")
     seen = set()
     event_ids = set()
     previous = None
@@ -1523,7 +1699,7 @@ def check_conversation(rel, path, conversation, business, bookings, catalog) -> 
                 errors.extend(check_public_reply(rel, item, catalog))
             elif not dm_assistant_seen:
                 dm_assistant_seen = True
-                errors.extend(check_first_disclosure(rel, item.get("text"), conversation, catalog))
+                errors.extend(check_first_disclosure(rel, item.get("text"), conversation, business, catalog))
     if conversation.get("disclosure_sent") is True and not dm_assistant_seen:
         errors.append(f"{rel}: disclosure_sent true requires an assistant direct message in history")
     last_inbound = conversation.get("last_inbound_message_id")
@@ -1618,7 +1794,7 @@ def check_x_conversation_flags(rel, conversation, business, bookings) -> list[st
     if opted_out and not opt_out.get("at"):
         errors.append(f"{rel}: opt_out.at is required while opted out")
     moderation = conversation.get("moderation") if isinstance(conversation.get("moderation"), dict) else {}
-    if moderation.get("status") in {"abusive", "automated_sender"} and conversation.get("ai_paused") is not True:
+    if moderation.get("status") in {"abusive", "automated_sender", "spam_suspected"} and conversation.get("ai_paused") is not True:
         errors.append(f"{rel}: moderation {moderation.get('status')} requires the thread to be paused")
     shop_id = (business.get("x") or {}).get("user_id") if isinstance(business.get("x"), dict) else None
     customer_id = (conversation.get("customer") or {}).get("x_user_id")
@@ -1643,22 +1819,38 @@ def check_x_conversation_flags(rel, conversation, business, bookings) -> list[st
     return errors
 
 
-def check_first_disclosure(rel: str, text: object, conversation: dict, catalog: dict) -> list[str]:
+def reply_language(conversation: dict, business: dict) -> object:
+    languages = business.get("languages") if isinstance(business.get("languages"), dict) else {}
+    enabled = languages.get("customers") or []
+    if conversation.get("preferred_language") in enabled:
+        return conversation["preferred_language"]
+    if conversation.get("detected_language") in enabled:
+        return conversation["detected_language"]
+    return languages.get("customer_default")
+
+
+def check_first_disclosure(rel: str, text: object, conversation: dict, business: dict, catalog: dict) -> list[str]:
     if not isinstance(text, str):
         return []
-    locale = conversation.get("preferred_language") or conversation.get("detected_language")
-    bucket = catalog.get("bodies", {}).get(locale) or {}
-    disclosure = bucket.get("ai_disclosure")
-    choice = bucket.get("ai_or_human")
-    if not isinstance(disclosure, str) or not isinstance(choice, str):
+    locale = reply_language(conversation, business)
+    enabled = (business.get("languages") or {}).get("customers") or []
+    candidates = [locale] + [item for item in enabled if item != locale]
+    bodies = catalog.get("bodies", {})
+    if not isinstance(bodies.get(locale), dict):
         return [f"{rel}: cannot check disclosure because locale {locale} has no catalog"]
-    errors = []
     stripped = text.lstrip()
-    if not stripped.startswith(disclosure.strip()):
-        errors.append(f"{rel}: the first assistant message must start with ai_disclosure")
-    elif choice.strip() not in text or text.find(choice.strip()) < text.find(disclosure.strip()):
-        errors.append(f"{rel}: the first assistant message must include ai_or_human after the disclosure")
-    return errors
+    for candidate in candidates:
+        bucket = bodies.get(candidate) or {}
+        disclosure = bucket.get("ai_disclosure")
+        choice = bucket.get("ai_or_human")
+        if not isinstance(disclosure, str) or not isinstance(choice, str):
+            continue
+        if not stripped.startswith(disclosure.strip()):
+            continue
+        if choice.strip() not in text or text.find(choice.strip()) < text.find(disclosure.strip()):
+            return [f"{rel}: the first assistant message must include ai_or_human after the disclosure"]
+        return []
+    return [f"{rel}: the first assistant message must start with ai_disclosure"]
 
 
 def check_availability_file(rel, path, check, offerings, sources, business, fixture) -> list[str]:

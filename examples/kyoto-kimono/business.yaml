@@ -80,6 +80,7 @@ reminders:
     - 24h
     - 2h
   no_reply_notifies_owner: true
+  auto_mark_no_show: false
   no_show_grace_after_end: 30m
   no_show_sweep_local_time: "21:00"
 data_dir: data
