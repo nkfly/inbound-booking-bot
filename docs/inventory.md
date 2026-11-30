@@ -4,6 +4,13 @@ Availability lives on the owner's booking page, API, or calendar. `inventory.yam
 
 An offering is one bookable product. Its `resource_id` is the physical or staff resource it consumes. Offerings that share a resource share `units_available`. A local overlap on that resource is a warning that you must re-check the external source before you confirm.
 
+Every source has a repository-relative `playbook` under `docs/playbooks/`. Read
+the [playbook index](playbooks/index.md), then that source's playbook before its
+first check or write in a session. The playbook adds system-specific navigation,
+terms cautions, race checks, and first-run verification; the source's URLs and
+hints still identify the owner's actual page. If the configured site and
+playbook do not match, return `uncertain` and ask the owner to fix the source.
+
 ## Local preflight
 
 Do this before any browser or API call.
@@ -25,7 +32,7 @@ Write `data/checks/CHK-YYYYMMDD-NNNN.yaml` before you tell the customer the resu
 Default method: `computer_use`.
 
 1. Open `check.url` only. Do not follow a link to a different site than the owner configured.
-2. Use the hints. Read the page. Do not click reserve, buy, or pay during a check.
+2. Read the source's `playbook`, then use the hints. Read the page. Do not click reserve, buy, or pay during a check.
 3. If a login wall appears, use an existing signed-in session on that computer if it is already there. Otherwise stop, set `uncertain`, and ask the owner to sign in themselves. Never ask them to paste a password into chat.
 4. If a captcha or an anti-bot challenge appears, stop with `uncertain`. Do not try to solve it.
 5. Read the requested date. Quote the label that means free or full. If the offering has `units_available` greater than 1, count free units. If you cannot count, return `uncertain`.
