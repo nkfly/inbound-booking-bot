@@ -5,7 +5,7 @@ These are dry runs of the framework by an agent that started from `AGENT.md` alo
 | Walkthrough | Workspace | Shows |
 | --- | --- | --- |
 | [tokyo-salon.md](tokyo-salon.md) | `examples/tokyo-salon/` | Full setup for a new owner who writes 繁體中文, English-only customers, a salon portal the agent may only read, five customer threads |
-| [kyoto-kimono.md](kyoto-kimono.md) | `examples/kyoto-kimono/` | Finding an existing workspace, then five customer threads in three languages plus Korean |
+| [kyoto-kimono.md](kyoto-kimono.md) | `examples/kyoto-kimono/` | Finding an existing workspace, then five customer threads in three languages plus Korean, and a public mention that ends in STOP |
 
 Both workspaces are fictional and pass `python3 tools/validate.py`. Nothing in them was sent to anyone.
 
@@ -26,6 +26,10 @@ Both workspaces are fictional and pass `python3 tools/validate.py`. Nothing in t
 | Card number in chat | kimono 2 |
 | Off-topic, prompt injection, customer typing an owner command | kimono 4 |
 | Abusive first message | salon 4 |
+| Owner approves each X draft before it is sent | salon 1 to 5, kimono 1 and 6 |
+| Public mention gets the fixed `public_reply`, then a DM | kimono 6 |
+| Customer sends STOP | kimono 6 |
+| Public replies off: mentions are not read | salon setup |
 
 ## What the dry runs changed
 
@@ -66,10 +70,18 @@ Runtime:
 - Arrived visits are completed by the sweep.
 - Redaction tokens for payment data, abuse, and deleted personal data.
 
+X channel, added by the X hardening change after these dry runs and applied to both workspaces:
+
+- Setup asks for the send mode (`ask_x_send_mode`), the Automated label, open message requests, and a read test from the owner's personal account, which becomes an `x_dm` owner channel with `x_user_id`.
+- Messages arrive through the `x_poll` routine; go-live creates `data/x-sync.yaml` and registers the poll.
+- Every outbound message is an outbox item first. In `owner_approves_each` mode it is a draft the owner sends, and it counts as sent only after the poll sees it.
+- The first direct message names the shop's AI assistant and says how to STOP. `confirm_details` and `reminder` mention STOP, and reminders need `reminder_consent`.
+- A public mention only ever gets `public_reply`, which replaces the older "please DM us" template.
+- Flagged threads also set `moderation.status`; `owner_flagged_thread` says the agent did not block or report.
+
 Not changed, and still open:
 
 - The order-of-reading list in `framework.yaml` is unchanged, so setup still reads about 900 lines before the first question.
 - Summary labels ("When", "Party") are not in the message catalogs; the agent translates them.
 - `booking_status` shows the raw status word, such as `pending_owner`, to the customer.
 - Stylist preference and groups that need more than one unit go to the owner.
-- Anything about how X DMs are delivered and sent; see `docs/x-channel.md`.

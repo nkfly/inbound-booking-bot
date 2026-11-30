@@ -1,11 +1,11 @@
 schema_version: 1
 fictional_sample: true
 status: ok
-updated_at: "2026-11-30T23:30:20+09:00"
+updated_at: "2026-11-30T21:39:20+09:00"
 backoff_until: ""
 backoff_step: 0
-last_poll_started_at: "2026-11-30T23:30:00+09:00"
-last_poll_finished_at: "2026-11-30T23:30:20+09:00"
+last_poll_started_at: "2026-11-30T21:39:00+09:00"
+last_poll_finished_at: "2026-11-30T21:39:20+09:00"
 dm_watermark_event_id: "1863000000000000206"
 mentions_since_id: "1863000000000000201"
 lock:
@@ -13,7 +13,7 @@ lock:
   acquired_at: ""
   expires_at: ""
 sends:
-  window_started_at: "2026-11-30T23:15:00+09:00"
+  window_started_at: "2026-11-30T21:20:00+09:00"
   count_15_min: 2
   day: "2026-11-30"
   count_day: 7

@@ -61,6 +61,26 @@ Written: `languages.owner: zh-TW`, `customers: [en]`, `customer_default: en`.
 
 > **Gap.** Step 4 said "Ask whether public replies are wanted", but there was no prompt for it, and the template default is `accept_public_replies: true`. Added `ask_public_replies`.
 
+With `DM ONLY` the poll routine never reads mentions. A public post asking the salon for a slot gets no reply at all; the customer has to send a DM.
+
+The X channel steps from `docs/setup.md` come next, in order:
+
+| | |
+| --- | --- |
+| Agent | `ask_x_send_mode` |
+| Lin | OWNER |
+| Agent | `explain_x_automated_label`, then the `x_profile_bio` line in English with `@lin_owner_demo` filled in |
+| Lin | DONE @lin_owner_demo |
+| Agent | `ask_x_dm_settings` |
+| Lin | DONE |
+| Agent | `ask_x_read_test` |
+| Lin | sends TEST from `@lin_owner_demo` to the shop, then says 傳好了 |
+| Agent | reads the shop's DMs once, finds TEST as text, does not reply |
+
+Written: `x.send_mode: owner_approves_each`, `x.automated_label` set with `@lin_owner_demo`, `x.dm_requests_from_everyone: true`, `x.read_test: passed`, and an `x_dm` channel in `handoff.yaml` for `@lin_owner_demo` with its numeric `x_user_id`. That channel makes Lin's own account an owner channel, so her TEST and any later message from it are never treated as a customer. `x.poll`, `x.quiet_hours`, and `x.limits` stay at the template defaults: replies within about 10 minutes, every 30 minutes between 22:00 and 08:00.
+
+Because Lin chose OWNER, every X message the agent writes is a draft card in her Grok Bot chat. She presses Send, edits, or discards it. The agent never treats a draft as delivered; the next poll reads the shop's sent messages and marks the outbox item `sent`.
+
 ### Gate `inventory`
 
 `ask_offerings`: Lin lists 剪髮 60 min and 剪髮＋染髮 150 min, two stylists, one guest per stylist.
@@ -112,38 +132,41 @@ Lin role-played two customers in a rehearsal copy (see **Rehearsal** in `docs/se
 
 > **Gap.** Dry-run role-play had nowhere to write. Writing into the owner workspace would consume `BK-2026-0001` and block real slots in the local preflight.
 
-`go_live_question` → `YES GO LIVE`. The agent sets `mode: live`, reruns the validator, and registers the daily sweep with the instruction from **Daily sweep** in `docs/runtime.md`.
+`go_live_question` → `YES GO LIVE`. The agent sets `mode: live` and, before rerunning the validator, creates `data/x-sync.yaml` with the DM watermark at the newest message already in the inbox (Lin's TEST), so nothing from before go-live is answered as new. It registers the `x_poll` routine every 10 minutes with the instruction from **X poll routine** in `docs/runtime.md`, and the daily sweep with the instruction from **Daily sweep**. Both go into `data/routines.yaml` with their `grok_routine_ref`. The validator then prints `OK`; without the scheduled poll it would have refused a live workspace.
 
 > **Gap.** Reminders had a routine instruction; the sweep did not.
 
-The agent asks Lin to confirm that DMs reach it as events. (DM-specific; see the PR notes.)
+The agent tells Lin that messages reach it only through the poll, so a customer waits up to about 10 minutes plus the time she takes to press Send. It also tells her that `PAUSE ALL` in the owner chat stops every reply, draft, and reminder, and `RELEASE ALL` resumes them.
 
 ## Conversations
 
 Times are Japan time. Each scenario's full text is in the conversation file named in its heading. The tables give each turn's catalog keys and the rule that picked them.
+
+Every **Agent** row that reaches a customer was a draft that Lin sent. Its time is when she pressed Send; the agent wrote the draft about 15 seconds earlier. Each one is an outbox item in the conversation file with `send_mode: owner_approves_each` and `status: sent`: replies are `out-<customer message id>-1`, follow-ups such as an availability result or `booking_confirmed` are `out-notice-…`, and reminders are `out-reminder-<routine id>-1`. Each customer message and each sent message keeps its X event id, and `data/x-sync.yaml` holds the last ones.
 
 ### 1. FAQ, booking, reminder, late, arrived (`x_70000001.yaml`, `BK-2026-0001`)
 
 | When | Who | What | Rule |
 | --- | --- | --- | --- |
 | 11-30 17:10 | Emma | "Do you do balayage? And how much is a women's cut?" | |
-| 17:10 | Agent | `ai_disclosure`, `ai_or_human`, FAQ `prices`, `faq_unknown` | intent 12: quote each covering answer; unknown part gets `faq_unknown` |
+| 17:10 | Agent | draft `out-m-c1-1`: `ai_disclosure`, `ai_or_human`, FAQ `prices`, `faq_unknown` | intent 14: quote each covering answer; unknown part gets `faq_unknown` |
+| 17:10 | Lin | presses Send on the draft card | the next poll marks it `sent` |
 | 17:12 | Emma | "I'll just get a cut then. Thursday Dec 3 at 3pm?" | |
 | 17:12 | Agent | `ask_name`, `ask_contact` | party size filled because min = max = 1 |
 | 17:14 | Emma | name, email, "No special requests." | |
 | 17:14 | Agent | `checking_availability`; check `CHK-20261130-0001`: ○ ○ | |
-| 17:15 | Agent | `available`, `confirm_details` with place = FAQ `access`, price note = the cut sentence | hold to 17:35 |
-| 17:16 | Emma | YES | confirm phrase, whole message |
+| 17:15 | Agent | `available`, `confirm_details` with place = FAQ `access`, price note = the cut sentence | follow-up `out-notice-BK-2026-0001-held-1`; hold to 17:35, counted from when Lin sent it |
+| 17:16 | Emma | YES | confirm phrase, whole message; `reminder_consent: true`, because `confirm_details` said reminders follow and how to STOP them |
 | 17:17 | Agent | re-check `CHK-20261130-0002`, `booking_pending_owner` | `handoff` source → owner |
 | 17:25 | Lin | `APPROVE BK-2026-0001` (owner chat) | |
 | 17:25 | Agent | `booking_confirmed`; to Lin `owner_booking_confirmed`, `owner_add_to_your_system`; two reminder routines | |
-| 12-02 15:00 | Agent | `reminder` (24h) | |
-| 15:30 | Emma | "Yes! Thank you" | intent 6: reply to a reminder |
+| 12-02 15:00 | Agent | `reminder` (24h), ending with the STOP line | `out-reminder-BK-2026-0001-24h-1`; Lin sent the routine's draft |
+| 15:30 | Emma | "Yes! Thank you" | intent 8: reply to a reminder |
 | 15:30 | Agent | `thanks_confirmed_attendance` | reminder `replied_confirm` |
 | 12-03 13:00 | Agent | `reminder` (2h) | |
-| 14:50 | Emma | "Running about 10 minutes late, sorry!" | intent 9 |
+| 14:50 | Emma | "Running about 10 minutes late, sorry!" | intent 11 |
 | 14:50 | Agent | `relayed_to_owner`; to Lin `owner_relay` | |
-| 15:08 | Emma | "I'm here!" | intent 9 |
+| 15:08 | Emma | "I'm here!" | intent 11 |
 | 15:08 | Agent | `thanks_on_site`; to Lin `owner_customer_reports_on_site` | |
 | 15:09 | Lin | `ARRIVED BK-2026-0001` | |
 | 21:00 | Sweep | `completed` | |
@@ -155,10 +178,10 @@ Times are Japan time. Each scenario's full text is in the conversation file name
 | When | Who | What | Rule |
 | --- | --- | --- | --- |
 | 11-30 18:00 | Liam | "cut and color on Tuesday Dec 1 around 2pm?" | |
-| 18:00 | Agent | disclosure, `closed_day` | preflight, no browsing |
+| 18:00 | Agent | `ai_disclosure`, `ai_or_human` with the STOP line, `closed_day` | preflight, no browsing |
 | 18:02 | Liam | "Saturday Dec 5 at 2pm?" | |
 | 18:02 | Agent | `checking_availability`; `CHK-20261130-0003`: × at 14:00 | |
-| 18:03 | Agent | `unavailable` with 10:00 or 17:00 | both fit 150 min before 20:00 |
+| 18:03 | Agent | `unavailable` with 10:00 or 17:00 | both fit 150 min before 20:00; follow-up `out-notice-CHK-20261130-0003-result-1` |
 | 18:05 | Liam | "10am works" | state back to `collecting` |
 | 18:05 | Agent | `ask_name`, `ask_contact` | |
 | 18:07 | Liam | name, email, "nothing special" | `special_requests: NONE` |
@@ -167,7 +190,7 @@ Times are Japan time. Each scenario's full text is in the conversation file name
 | 18:30 | Lin | 核准 BK-2026-0002 | owner's own command word |
 | 18:30 | Agent | `booking_confirmed` | |
 | 12-04 10:00 | Agent | `reminder` (24h) | |
-| 10:20 | Liam | "Sorry, something came up. CANCEL BK-2026-0002" | intent 8; never refused inside the notice period |
+| 10:20 | Liam | "Sorry, something came up. CANCEL BK-2026-0002" | intent 10; never refused inside the notice period |
 | 10:20 | Agent | `cancel_received`; to Lin `owner_customer_cancelled`, `owner_release_needed` | 2h routine `cancelled` |
 | 10:40 | Lin | `RELEASE BK-2026-0002` | `release_status: released` |
 
@@ -178,10 +201,10 @@ Times are Japan time. Each scenario's full text is in the conversation file name
 | When | Who | What | Rule |
 | --- | --- | --- | --- |
 | 11-30 19:00 | Sora | 「12月6日の11時にカットをお願いできますか？」 | kana = `ja`, not enabled |
-| 19:00 | Agent | disclosure, `ai_or_human`, `language_fallback` in English | `detected_language: ja`, reply in `customer_default` |
+| 19:00 | Agent | `ai_disclosure`, `ai_or_human` with the STOP line, `language_fallback` in English | `detected_language: ja`, reply in `customer_default` |
 | 19:05 | Sora | 「英語は苦手です。日本語が話せる人と話したいです。」 | asks for a person by meaning |
 | 19:05 | Agent | `handoff_ack`, `handoff_wait_inside` (20) | inside reply hours; to Lin `owner_handoff` |
-| 19:20 | Lin | replies in Japanese from the shop account | stored as `role: owner`; AI silent |
+| 19:20 | Lin | replies in Japanese from the shop account in the X app | the poll finds a sent DM with no outbox item: stored as `role: owner`; AI silent |
 
 The thread stays `human_paused`. Lin never sent RELEASE, which is allowed.
 
@@ -189,7 +212,7 @@ The thread stays `human_paused`. Lin never sent RELEASE, which is allowed.
 
 ### 4. Abusive first message (`x_70000004.yaml`)
 
-22:40, a first DM full of insults and a threat to "ruin" the shop. The agent sends nothing, stores `[abusive message]`, sets `paused_reason: "flagged: abuse"`, and sends Lin `owner_flagged_thread`.
+22:40, a first DM full of insults and a threat to "ruin" the shop. The agent sends nothing, stores `[abusive message]`, sets `paused_reason: "flagged: abuse"` and `moderation.status: abusive`, and sends Lin `owner_flagged_thread`, which says the agent did not block or report the account and that she can do it in the X app. No disclosure is owed: nothing was sent. 22:40 is inside quiet hours, which would only have slowed the poll.
 
 > **Gap.** `outside_scope` existed in every catalog and was never referenced. No rule covered abuse or prompt injection. The validator required `disclosure_sent: true` once a thread left `new`, which forced a reply to abuse. Now **Flagged threads** in `docs/runtime.md` and the validator allow a paused thread with no assistant message.
 
@@ -198,10 +221,10 @@ The thread stays `human_paused`. Lin never sent RELEASE, which is allowed.
 | When | Who | What |
 | --- | --- | --- |
 | 12-01 09:30 | Noah | booking request with every field in one message |
-| 09:30 | Agent | disclosure, `checking_availability`, then `available`, `confirm_details` |
+| 09:30 | Agent | `ai_disclosure`, `ai_or_human` with the STOP line, `checking_availability`, then `available`, `confirm_details` as a follow-up |
 | 09:33 | Noah | YES → `booking_pending_owner` |
 | 12-02 10:05 | Lin | `APPROVE BK-2026-0003` (Tuesday was her day off) |
-| 12-03 11:00 | Agent | `reminder` (24h). No reply. |
+| 12-03 11:00 | Agent | `reminder` (24h). No reply. Not repeated: its outbox item is `sent`. |
 | 12-04 09:00 | Agent | 2h routine: sets the 24h reminder `no_reply`, sends Lin `owner_reminder_no_reply`, sends `reminder` (2h) |
 | 21:00 | Sweep | visit ended 12:00 + 30m, arrival unknown → `owner_arrival_unmarked` to Lin only |
 | 21:10 | Lin | `NO-SHOW BK-2026-0003` |

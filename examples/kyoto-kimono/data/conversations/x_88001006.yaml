@@ -17,7 +17,7 @@ last_inbound_message_id: "m-customer-3"
 reminder_consent: false
 opt_out:
   opted_out: true
-  at: "2026-11-30T23:21:00+09:00"
+  at: "2026-11-30T21:30:00+09:00"
 moderation:
   status: none
 delivery:
@@ -28,26 +28,26 @@ collected:
   party_size: 2
 history:
   - id: m-customer-1
-    at: "2026-11-30T23:05:00+09:00"
+    at: "2026-11-30T21:02:00+09:00"
     role: customer
     channel: x_public
     x_event_id: "1863000000000000201"
     text: "@kyonishiki_demo 請問 12/20 下午兩位可以租和服嗎？"
   - id: m-assistant-1
-    at: "2026-11-30T23:10:00+09:00"
+    at: "2026-11-30T21:10:00+09:00"
     role: assistant
     channel: x_public
     outbound_id: out-m-customer-1-1
     text: |
       這是店家 AI 助理的自動回覆。為了保護您的個人資料，請改用私訊聯絡這個帳號，我們會在私訊繼續。請不要在這裡留下姓名或聯絡方式。
   - id: m-customer-2
-    at: "2026-11-30T23:15:00+09:00"
+    at: "2026-11-30T21:14:00+09:00"
     role: customer
     channel: x_dm
     x_event_id: "1863000000000000203"
     text: "你好，我想預約 12/20 下午，兩位。"
   - id: m-assistant-2
-    at: "2026-11-30T23:16:00+09:00"
+    at: "2026-11-30T21:20:00+09:00"
     role: assistant
     channel: x_dm
     outbound_id: out-m-customer-2-1
@@ -56,13 +56,13 @@ history:
       您可以繼續用 AI 詢問或預約，也可以改請店主回覆並稍候。若需要人員，請回覆「請真人回覆」或 HUMAN。若不想再收到這個帳號的自動訊息，請回覆 STOP。
       我可以協助預約。我還沒有查空位。請問 2026-12-20 想從幾點開始，要選哪個方案？
   - id: m-customer-3
-    at: "2026-11-30T23:20:00+09:00"
+    at: "2026-11-30T21:25:00+09:00"
     role: customer
     channel: x_dm
     x_event_id: "1863000000000000205"
     text: "STOP"
   - id: m-assistant-3
-    at: "2026-11-30T23:21:00+09:00"
+    at: "2026-11-30T21:30:00+09:00"
     role: assistant
     channel: x_dm
     outbound_id: out-m-customer-3-1
@@ -80,9 +80,9 @@ outbox:
     send_mode: owner_approves_each
     templates:
       - public_reply
-    created_at: "2026-11-30T23:06:00+09:00"
-    updated_at: "2026-11-30T23:10:00+09:00"
-    sent_at: "2026-11-30T23:10:00+09:00"
+    created_at: "2026-11-30T21:09:20+09:00"
+    updated_at: "2026-11-30T21:10:00+09:00"
+    sent_at: "2026-11-30T21:10:00+09:00"
     x_event_id: "1863000000000000202"
   - id: out-m-customer-2-1
     turn: t-m-customer-2
@@ -96,9 +96,9 @@ outbox:
     templates:
       - ai_disclosure
       - ai_or_human
-    created_at: "2026-11-30T23:15:30+09:00"
-    updated_at: "2026-11-30T23:16:00+09:00"
-    sent_at: "2026-11-30T23:16:00+09:00"
+    created_at: "2026-11-30T21:19:20+09:00"
+    updated_at: "2026-11-30T21:20:00+09:00"
+    sent_at: "2026-11-30T21:20:00+09:00"
     x_event_id: "1863000000000000204"
   - id: out-m-customer-3-1
     turn: t-m-customer-3
@@ -111,9 +111,9 @@ outbox:
     send_mode: owner_approves_each
     templates:
       - opt_out_ack
-    created_at: "2026-11-30T23:20:30+09:00"
-    updated_at: "2026-11-30T23:21:00+09:00"
-    sent_at: "2026-11-30T23:21:00+09:00"
+    created_at: "2026-11-30T21:29:20+09:00"
+    updated_at: "2026-11-30T21:30:00+09:00"
+    sent_at: "2026-11-30T21:30:00+09:00"
     x_event_id: "1863000000000000206"
-updated_at: "2026-11-30T23:21:00+09:00"
+updated_at: "2026-11-30T21:30:00+09:00"
 fictional_sample: true
