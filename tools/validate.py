@@ -2237,7 +2237,7 @@ def test_schema_and_mutations() -> list[str]:
             if not any(item in error for error in live_errors):
                 errors.append(f"live mode without {item} was accepted")
         first = "data/conversations/x_88001001.yaml"
-        public = "data/conversations/x_88001002.yaml"
+        public = "data/conversations/x_88001006.yaml"
         mutations = (
             (
                 "a first reply without disclosure was accepted",
