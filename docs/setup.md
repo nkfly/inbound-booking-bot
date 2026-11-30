@@ -12,7 +12,7 @@ Do not copy `examples/kyoto-kimono/` over a real shop. That folder is fictional 
 | --- | --- |
 | `language` | The owner confirms the setup language. |
 | `business_profile` | Name, kind, operator role, public location, and timezone are filled. |
-| `x_connector` | The connector shows the shop account, or the owner says `SKIP` and the gate is `skipped_dry_run`. |
+| `x_connector` | The connector shows the shop account, the send mode is chosen, and the read test passed. Or the owner says `SKIP` and the gate is `skipped_dry_run`. |
 | `inventory` | Offerings, hours, and at least one enabled source are filled. Hints are real, not `TODO:`. |
 | `faq` | The six required answers are in every customer language and are the owner's words. |
 | `handoff` | At least one channel and the human-reply hours are filled. |
@@ -50,9 +50,8 @@ Use Grok Bot's X connector. The owner signs in on X's screen. Never ask for the 
 
 When the connector reports the shop account:
 
-- set `x.handle` and `business.x_handle` to that exact handle
+- set `x.handle` and `business.x_handle` to that exact handle, and `x.user_id` to its numeric id
 - set `x.connected` true
-- set the gate to `done`
 
 If the owner says `SKIP`:
 
@@ -60,7 +59,17 @@ If the owner says `SKIP`:
 - set the gate to `skipped_dry_run`
 - keep `mode: dry_run`
 
-Ask whether public replies are wanted. Set `x.accept_public_replies` from that answer. `x.accept_dms` stays true for a shop that wants customers. `safety.move_personal_details_to_dm` stays true whenever public replies are on.
+Ask whether public replies are wanted. Set `x.accept_public_replies` from that answer. `x.accept_dms` stays true for a shop that wants customers. `safety.move_personal_details_to_dm` stays true whenever public replies are on. Tell the owner that public replies are always the fixed `public_reply` text asking the person to DM.
+
+Then, in this order:
+
+1. Send `ask_x_send_mode`. `OWNER` sets `x.send_mode: owner_approves_each`. `AUTO` sets `auto_send` only if the owner confirms their Grok Bot settings send X messages without drafts; otherwise keep `owner_approves_each` and say why.
+2. Send `explain_x_automated_label`. Offer the `x_profile_bio` line in the customer languages, with `{managing_handle}` filled. `DONE @handle` sets `x.automated_label.status: set` and `managing_handle`. `NOT NOW` sets `not_set`; that is allowed for `owner_approves_each` but blocks go-live for `auto_send`. Ask for a privacy policy URL if the shop has one, and set `x.privacy_policy_url`.
+3. Send `ask_x_dm_settings`. Set `x.dm_requests_from_everyone` from the answer. If the owner keeps requests closed, say that customers who do not follow the shop may be unable to write.
+4. Send `ask_x_read_test`. When the owner says they sent it, read the shop's DMs with the plugin, once. Do not reply. If you find the message as readable text, set `x.read_test` to `passed` with the time, put the sender's numeric id in `handoff.yaml` as `x_user_id` on the `x_dm` channel (and its handle as `target`), and append `x.read_test`. Otherwise set `failed`, describe what you saw, and help the owner fix it (plugin scopes, credits, or encrypted Chat).
+5. Keep `x.poll`, `x.quiet_hours`, and `x.limits` at the template defaults unless the owner asks. Explain that replies arrive within about `poll.interval_minutes`, slower during quiet hours, and that each poll uses Grok Bot usage and X API credits.
+
+Set the gate to `done` when the account is connected, the send mode is recorded, and the read test passed.
 
 ## 5. Inventory
 
@@ -127,9 +136,17 @@ Fix every reported line. Do not hand-edit the validator to hide an error. When i
 
 Send `go_live_question` only when `language`, `business_profile`, `inventory`, `faq`, `handoff`, `reminders`, `safety_ack`, and `validator` are `done`, and `x_connector` is `done`. A skipped X connection cannot go live. `x.connected` must be true.
 
-Only the exact message `YES GO LIVE` sets `go_live.approved` true, `go_live.phrase` to `YES GO LIVE`, and `go_live.at` to the timestamp. Then set `mode: live` and the `go_live` gate to `done`. Run the validator again.
+Only the exact message `YES GO LIVE` sets `go_live.approved` true, `go_live.phrase` to `YES GO LIVE`, and `go_live.at` to the timestamp. Then set `mode: live` and the `go_live` gate to `done`.
 
-After it passes, register one daily Grok Bot routine for the no-show sweep. The routine's instruction must point at `docs/runtime.md` and this workspace, and it must refuse to run when `mode` is not `live`. Store it in `data/routines.yaml`. If the routine tool fails, say so. Do not claim the sweep exists.
+Next, before the validator runs again:
+
+1. Create `data/x-sync.yaml` with `status: ok`, empty cursors, an empty lock, zero counters, and no event ids. Set the DM watermark to the newest DM event that exists now and add that id to `recent_event_ids`, so old conversations are not answered as new. Tell the owner that messages from before go-live are theirs to answer.
+2. Register the `x_poll` routine with the instruction in `docs/runtime.md` and store it in `data/routines.yaml` with its `grok_routine_ref`.
+3. Register one daily Grok Bot routine for the no-show sweep. Its instruction must point at `docs/runtime.md` and this workspace, and it must refuse to run when `mode` is not `live`. Store it in `data/routines.yaml`.
+
+Then run the validator. A live workspace without a scheduled poll routine does not pass. If the routine tool fails, say so, set `mode` back to `dry_run`, and do not claim the routine exists.
+
+Tell the owner how to stop everything: `PAUSE ALL` in the owner chat, and `RELEASE ALL` to resume.
 
 Per-booking reminders are created later, when a booking becomes `confirmed`.
 

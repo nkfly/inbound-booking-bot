@@ -16,7 +16,7 @@ The bot reads [AGENT.md](AGENT.md) and walks you through setup in English, æ—¥æœ
 
 ## What phase 1 does
 
-The bot discloses that the instant reply is AI, answers only from the FAQ you wrote, checks availability on the page or calendar you name, confirms the details with the customer, and records the booking. It can hand the thread to you, pause itself, and schedule reminders. You approve submits on external booking sites unless you explicitly turn that off.
+The bot discloses that its replies are written by AI, answers only from the FAQ you wrote, checks availability on the page or calendar you name, confirms the details with the customer, and records the booking. It can hand the thread to you, pause itself, and schedule reminders. You approve submits on external booking sites unless you explicitly turn that off.
 
 Deposits, card holds, and gift cards are [phase 2](docs/roadmap.md) and are not implemented.
 
@@ -53,7 +53,7 @@ docs/runtime.md              what to do on each inbound message
 docs/inventory.md            browser, API, and calendar checks
 docs/data-model.md           files the agent keeps
 docs/safety.md               disclosure, APPI, fees, X rules
-docs/x-channel.md            connector permissions
+docs/x-channel.md            X polling, sending, limits, rules
 docs/roadmap.md              phase 2 deposits (not built)
 config/schemas/              JSON schemas
 config/templates/            blank workspace to copy

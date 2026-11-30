@@ -15,6 +15,7 @@ workspace/
     checks/CHK-YYYYMMDD-NNNN.yaml
     routines.yaml
     setup-status.yaml
+    x-sync.yaml
     audit.jsonl
 ```
 
@@ -22,7 +23,9 @@ workspace/
 
 ## business.yaml
 
-Who the shop is, which languages are on, the timezone, the X handle, whether X is connected, approval flags, reminder offsets, and `mode`. `fixture` is `template`, `example`, or `owner`. Only `owner` may become `live`, and only after `YES I UNDERSTAND`, a connected X account, and `YES GO LIVE`.
+Who the shop is, which languages are on, the timezone, the X handle, whether X is connected, approval flags, reminder offsets, and `mode`. `fixture` is `template`, `example`, or `owner`. Only `owner` may become `live`, and only after `YES I UNDERSTAND`, a connected X account, a passed X read test, and `YES GO LIVE`.
+
+`x` holds the X channel settings: `send_mode`, `user_id`, `automated_label`, `dm_requests_from_everyone`, `read_test`, `privacy_policy_url`, `allowed_link_domains`, `poll`, `quiet_hours`, and `limits`. Their meaning and defaults are in `docs/x-channel.md`. `auto_send` cannot go live until `automated_label.status` is `set`.
 
 `data_dir` is a relative path inside the workspace. `notes_for_agent` is for the agent, not a customer-facing fact.
 
@@ -58,9 +61,31 @@ The worked example is `examples/kyoto-kimono/data/bookings/BK-2026-0001.yaml`.
 
 ## Conversation
 
-One file per X user. `disclosure_sent` becomes true when the first assistant message is stored, and that message must start with the disclosure template. `last_inbound_message_id` stops a duplicate delivery from being handled twice.
+One file per X user. `disclosure_sent` becomes true when the first assistant direct message is stored, and that message must start with the disclosure template. A public reply does not count. Each customer message keeps its X event id in `x_event_id`; an event id that is already stored is never handled again. `last_inbound_message_id` is the newest customer message.
 
 `collected` is the scratch copy of the booking fields. The booking file is the record after a hold exists.
+
+Each history item may carry `channel` (`x_dm` or `x_public`), `x_event_id`, `outbound_id` (assistant messages), `edited_by_owner`, and `no_reply_reason` (customer messages the bot deliberately did not answer).
+
+`outbox` is the send queue and the idempotency record. One item per message part:
+
+| Field | Meaning |
+| --- | --- |
+| `id` | `out-<customer message id>-<part>`, `out-reminder-<routine id>-1`, or `out-notice-<booking id>-<event>-1`. Never reused. |
+| `turn` | Groups the parts of one reply. Only one turn may be open at a time. |
+| `in_reply_to` | Customer message ids this turn answers. A customer message is answered by at most one sent turn. |
+| `kind` | `reply`, `public_reply`, `reminder`, or `notice`. |
+| `status` | `queued`, `sending`, `drafted`, `sent`, `discarded`, `expired`, `failed`, `unknown`, or `superseded`. Open means `queued`, `sending`, `drafted`, or `unknown`. |
+| `x_event_id`, `sent_at` | Set from the plugin result or readback once sent. |
+| `error` | The X problem type, such as `dm-recipient-not-accepting`. Never the message body. |
+
+A `sent` item appears exactly once in `history` with the same `outbound_id`, holding the text the customer received.
+
+`opt_out`, `reminder_consent`, `moderation`, and `delivery` record the customer's STOP, their agreement to reminders, spam or abuse handling, and whether X can deliver to or read the thread. See `docs/x-channel.md`.
+
+## X sync
+
+`data/x-sync.yaml` is the poll routine's state: channel `status`, `backoff_until` and `backoff_step`, the DM watermark, `mentions_since_id`, the run `lock`, the send counters in `sends`, and `recent_event_ids` (the last 500 handled X event ids). It is created at go-live. A live workspace without it does not validate.
 
 ## Availability check
 
@@ -68,7 +93,7 @@ One file per check, written before you announce the result. `evidence` is a quot
 
 ## Routines
 
-`data/routines.yaml` is the ledger of Grok Bot routines. `kind: reminder` points at one booking and one offset. `kind: no_show_sweep` repeats daily. `grok_routine_ref` is empty until the routine tool returns an id. An empty ref means it is not actually scheduled.
+`data/routines.yaml` is the ledger of Grok Bot routines. `kind: reminder` points at one booking and one offset; `shifted_for_quiet_hours: true` means it was moved earlier out of `x.quiet_hours`. `kind: no_show_sweep` repeats daily. `kind: x_poll` repeats on an interval of `every_minutes`. `grok_routine_ref` is empty until the routine tool returns an id. An empty ref means it is not actually scheduled.
 
 ## Setup status
 
@@ -84,4 +109,4 @@ To change wording for one shop, copy the whole locale file from `templates/messa
 
 ## Retention
 
-Keep bookings through the visit and the no-show window. When a customer asks you to delete their details, delete or blank the name, contact, and history text in their conversation and in bookings that contain them, and append an audit action `privacy.deleted` with ids only. Say that you will do it, then do it, then confirm. The owner remains the party responsible for the personal data. See `docs/safety.md`.
+Keep bookings through the visit and the no-show window. When a customer asks you to delete their details, delete or blank the name, contact, history text, and outbox `text` in their conversation and in bookings that contain them, within 24 hours, and append an audit action `privacy.deleted` with ids only. Say that you will do it, then do it, then confirm. The owner remains the party responsible for the personal data. See `docs/safety.md`.

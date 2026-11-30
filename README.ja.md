@@ -53,7 +53,7 @@ docs/runtime.md              受信メッセージごとの手順
 docs/inventory.md            ブラウザ、API、カレンダーでの確認
 docs/data-model.md           エージェントが保つファイル
 docs/safety.md               表示、個人情報、キャンセル料、Xの規則
-docs/x-channel.md            コネクタの権限
+docs/x-channel.md            Xの受信、送信、制限、ルール
 docs/roadmap.md              フェーズ2のデポジット（未実装）
 config/schemas/              JSONスキーマ
 config/templates/            コピーして使う空の設定

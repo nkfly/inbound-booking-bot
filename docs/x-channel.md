@@ -149,7 +149,7 @@ For a qualifying post:
 1. Reply at most once per post, to that post, with the locale's `public_reply` and nothing else. It says the reply is AI, keeps details out of public, and asks the person to send a DM. It is at most 280 weighted characters; the validator checks every locale.
 2. Never post a name, date, party size, contact detail, booking id, price, availability, or a generated answer in public. Answer questions in the DM, where the full disclosure starts the thread.
 3. If the post contains someone's contact details, do not repeat them. The `public_reply` already asks them to move to DM. Tell the owner if a customer's details are public so they can ask the person to delete the post.
-4. Do not reply again to the same person in public within 24 hours unless they write a new post that qualifies. If they keep posting, append `x.public_reply.skipped` and wait for a DM.
+4. At most one public reply to the same person in 24 hours. Later qualifying posts from them get no reply: append `x.public_reply.skipped` and wait for their DM. X treats repeated identical replies as spam.
 5. Do not split a public reply. Do not add links or media.
 6. Do not send a DM to someone who only posted publicly. They must DM first.
 
@@ -180,7 +180,7 @@ X does not publish a DM length limit for the API, and it returns `dm-text-too-lo
 
 On opt-out:
 
-1. Set `opt_out.opted_out: true` and `opt_out.at`.
+1. Set `opt_out.opted_out: true`, `opt_out.at`, and `state: closed`.
 2. Send `opt_out_ack` once. Skip every reminder and every other automated message on that thread: set the reminders to `skipped` and the routines to `cancelled`.
 3. Keep the booking. Send `owner_opt_out` so the owner can decide whether to contact the customer by hand.
 4. Append `x.opt_out`.

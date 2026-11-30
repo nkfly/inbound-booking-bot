@@ -53,7 +53,7 @@ docs/runtime.md              每一則進來的訊息要做什麼
 docs/inventory.md            用瀏覽器、API 或日曆查空位
 docs/data-model.md           代理程式保存的檔案
 docs/safety.md               揭露、個人資料、取消費、X 規則
-docs/x-channel.md            連接器權限
+docs/x-channel.md            X 的接收、發送、限制與規則
 docs/roadmap.md              第二階段的訂金（尚未實作）
 config/schemas/              JSON schema
 config/templates/            複製後填寫的空白設定

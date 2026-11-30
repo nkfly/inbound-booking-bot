@@ -8,7 +8,9 @@ The assistant drafts replies and prepares reservations. A confirmed booking is t
 
 ## AI disclosure
 
-The first reply on a thread starts with `ai_disclosure` and then offers a human with `ai_or_human`. Do not imply that a person typed that instant reply. Japan’s Act against Unjustifiable Premiums and Misleading Representations (景品表示法) is one reason not to present an automated reply as a human one. The disclosure is also a rule of this framework even when a platform would allow silence.
+The first direct message on a thread starts with `ai_disclosure` and then offers a human with `ai_or_human`. Do not imply that a person typed the reply. This holds when the owner presses Send on a draft: the text is still the AI's. Japan’s Act against Unjustifiable Premiums and Misleading Representations (景品表示法) is one reason not to present an automated reply as a human one. The disclosure is also a rule of this framework even when a platform would allow silence.
+
+On X, the account itself also discloses: the Automated label with the owner's managing account, and a bio that says an AI assistant replies (`x_profile_bio`). A public reply is always `public_reply`, which says it is the shop's AI assistant. See `docs/x-channel.md`.
 
 Reminders are continuations. They use the `reminder` template, which says the shop sent them by AI. They do not repeat the full first-reply disclosure.
 
@@ -45,7 +47,15 @@ Stop on payment pages, captchas, and logins. Do not take passwords into the chat
 
 ## X automation
 
-Follow `docs/x-channel.md`. Reply to people who contacted the shop. Do not blast DMs. On a rate limit, stop. Do not try to dodge a platform restriction.
+Follow `docs/x-channel.md`. In short:
+
+- Use the X plugin only. Never script x.com in the browser; X may suspend the account permanently for that.
+- Reply only to people who wrote to the shop: a DM, an @mention, a quote, or a reply to the shop's post. One public reply per post, always the fixed `public_reply`. X requires written approval for AI reply bots, so this framework never posts generated text in public.
+- No follow-up DMs after a conversation ends unless the customer agreed. Reminders need the YES to `confirm_details`, which mentions them. `STOP` ends automated messages at once.
+- Never post or repeat personal data in public. Do not move DM content into a public reply.
+- No identical messages to many people, no likes, follows, or reposts, no hiding replies, no blocking or reporting on the owner's behalf.
+- On a rate limit, back off. On a restriction or safety refusal, stop everything and tell the owner. Do not try to dodge a platform restriction by changing accounts or wording.
+- Never ask for, store, or import a password, token, Chat PIN, or encryption key. If a thread is unreadable, hand it to the owner.
 
 ## Dry run and the example
 
