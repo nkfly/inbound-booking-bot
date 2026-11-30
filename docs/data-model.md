@@ -49,30 +49,37 @@ Where the owner is reached and when they answer. Hours here are human-reply hour
 | `confirmed` | The shop has accepted, and any required external write succeeded. |
 | `cancelled` | Customer or shop cancelled. File is kept. |
 | `completed` | Owner marked the customer arrived and the visit is over. |
-| `no_show` | Grace passed, or the owner marked it. |
+| `no_show` | The owner marked it, or the sweep did with `auto_mark_no_show: true`. |
 | `failed` | External write failed, or the owner rejected it. The customer was told it is not confirmed. |
+| `expired` | A `held_local` hold passed `hold.expires_at`, or a re-check lost the slot. It no longer blocks the slot. |
 
-`external_reservation` says what happened on the outside site. `not_submitted` means you never sent it. `release_status: pending_owner` means the customer cancelled and the site may still list them.
+`external_reservation` says what happened on the outside site. `not_submitted` means you never sent it. `release_status: pending_owner` means the customer cancelled and the site may still list them; `released` means the owner or you removed it.
 
-The worked example is `examples/kyoto-kimono/data/bookings/BK-2026-0001.yaml`.
+`owner_approval.required` is true when `require_owner_approval_before_external_booking` is true or the source's `book.method` is `handoff`.
+
+A reminder entry points at a routine in `data/routines.yaml` by `routine_id`. A reminder whose offset had already passed when the booking was confirmed is `skipped` with an empty `routine_id`.
+
+The worked examples are `examples/kyoto-kimono/data/bookings/` and `examples/tokyo-salon/data/bookings/`.
 
 ## Conversation
 
-One file per X user. `disclosure_sent` becomes true when the first assistant message is stored, and that message must start with the disclosure template. `last_inbound_message_id` stops a duplicate delivery from being handled twice.
+One file per X user. `disclosure_sent` becomes true when the first assistant message is stored, and that message must start with the disclosure template. A flagged thread can be paused before any assistant message; it stays `disclosure_sent: false`. `last_inbound_message_id` stops a duplicate delivery from being handled twice.
 
-`collected` is the scratch copy of the booking fields. The booking file is the record after a hold exists.
+`detected_language` is what the customer wrote, as a locale code, even when that language is not enabled (`ko`). `preferred_language` is an enabled customer language or empty. The first assistant message is in `preferred_language`, else `detected_language` if enabled, else `customer_default`.
+
+`collected` is the scratch copy of the booking fields. The booking file is the record after a hold exists. `active_booking_id` is the latest booking on the thread, whatever its status.
 
 ## Availability check
 
-One file per check, written before you announce the result. `evidence` is a quotation of the page, calendar, or the owner's reply. The example check is marked fictional on purpose.
+One file per check, written before you announce the result. `CHK-YYYYMMDD-NNNN` uses the date the check ran in `business.timezone` and the next number for that date. `evidence` is a quotation of the page, calendar, or the owner's reply. The example check is marked fictional on purpose.
 
 ## Routines
 
-`data/routines.yaml` is the ledger of Grok Bot routines. `kind: reminder` points at one booking and one offset. `kind: no_show_sweep` repeats daily. `grok_routine_ref` is empty until the routine tool returns an id. An empty ref means it is not actually scheduled.
+`data/routines.yaml` is the ledger of Grok Bot routines. `kind: reminder` points at one booking and one offset. `kind: no_show_sweep` repeats daily and runs the whole **Daily sweep** in `docs/runtime.md`. `grok_routine_ref` is empty until the routine tool returns an id. An empty ref means it is not actually scheduled.
 
 ## Setup status
 
-`data/setup-status.yaml` remembers the gates in `docs/setup.md` so a later session can resume.
+`data/setup-status.yaml` remembers the gates in `docs/setup.md` so a later session can resume. The blank template ships it with every gate `not_started`, along with an empty `routines.yaml` and `audit.jsonl`.
 
 ## Audit
 
@@ -84,4 +91,8 @@ To change wording for one shop, copy the whole locale file from `templates/messa
 
 ## Retention
 
-Keep bookings through the visit and the no-show window. When a customer asks you to delete their details, delete or blank the name, contact, and history text in their conversation and in bookings that contain them, and append an audit action `privacy.deleted` with ids only. Say that you will do it, then do it, then confirm. The owner remains the party responsible for the personal data. See `docs/safety.md`.
+Keep bookings through the visit and the no-show window. When a customer asks you to delete their details, replace the name, contact, requests, `collected` values, and every history `text` in their conversation and bookings with `[deleted]`, and append an audit action `privacy.deleted` with ids only. The files stay valid that way. Say that you will do it, then do it, then confirm. The owner remains the party responsible for the personal data. See `docs/safety.md`.
+
+## Sharing a workspace
+
+Never publish an owner workspace. To share one for a bug report or as a new example, copy it and make the copy fictional: replace every name, handle, contact, address, and URL with invented ones (`example.com`, `@…_demo`); set `fixture: example`, `mode: dry_run`, `x.connected: false`, `go_live` back to empty, and the `x_connector` and `go_live` gates to `skipped_dry_run` and `not_started`; mark the safety acknowledgement, bookings, conversations, checks, and routine ledger as fictional (`fictional_sample: true`, `"sample": true`, and "fictional" in `notes_for_agent`, `safety_ack.note`, and check `evidence`). `examples/tokyo-salon/` was made this way from the walkthrough in `docs/walkthroughs/tokyo-salon.md`.
