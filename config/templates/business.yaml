@@ -29,6 +29,34 @@ x:
   connected: false
   accept_dms: true
   accept_public_replies: true
+  send_mode: owner_approves_each
+  automated_label:
+    status: not_set
+    managing_handle: ""
+  dm_requests_from_everyone: false
+  read_test:
+    status: not_run
+    at: ""
+  privacy_policy_url: ""
+  allowed_link_domains: []
+  poll:
+    interval_minutes: 10
+    quiet_interval_minutes: 30
+    dm_page_size: 20
+    max_dm_pages: 2
+  quiet_hours:
+    enabled: true
+    start: "22:00"
+    end: "08:00"
+    reply_to_inbound: true
+  limits:
+    dm_max_chars: 1000
+    max_dm_parts: 3
+    max_dm_sends_per_15_min: 10
+    max_dm_sends_per_day: 300
+    max_replies_per_conversation_per_hour: 6
+    late_reply_after_minutes: 60
+    draft_wait_minutes: 30
 safety:
   require_owner_approval_before_external_booking: true
   require_owner_approval_before_external_cancel: true

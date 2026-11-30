@@ -88,6 +88,22 @@ required_keys:
     placeholders: [date, open_days]
   - id: customer_cannot_approve
     placeholders: []
+  - id: public_reply
+    placeholders: []
+  - id: opt_out_ack
+    placeholders: []
+  - id: scam_warning
+    placeholders: [handle]
+  - id: media_not_supported
+    placeholders: []
+  - id: link_not_opened
+    placeholders: []
+  - id: delayed_reply
+    placeholders: []
+  - id: privacy_note
+    placeholders: [privacy_url]
+  - id: x_profile_bio
+    placeholders: [managing_handle]
   - id: owner_handoff
     placeholders: [conversation_id, handle, language, summary]
   - id: owner_approval_request
@@ -108,3 +124,17 @@ required_keys:
     placeholders: [booking_id, summary]
   - id: owner_release_needed
     placeholders: [booking_id, summary]
+  - id: owner_draft_waiting
+    placeholders: [conversation_id, minutes]
+  - id: owner_x_degraded
+    placeholders: [status, until, detail]
+  - id: owner_paused_thread_message
+    placeholders: [conversation_id, handle]
+  - id: owner_unreadable_conversation
+    placeholders: [conversation_id, handle, reason]
+  - id: owner_abuse_report
+    placeholders: [conversation_id, handle, summary]
+  - id: owner_manual_reply_detected
+    placeholders: [conversation_id]
+  - id: owner_opt_out
+    placeholders: [conversation_id, booking_ids]

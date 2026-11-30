@@ -17,11 +17,16 @@ change_phrases:
 none_phrases:
   - "NONE"
   - "無"
+stop_phrases:
+  - "STOP"
+  - "停止"
+  - "取消訂閱"
+  - "不要再傳訊息"
 keys:
   ai_disclosure: |
-    這則即時回覆是由 AI 產生的，不是人員親手輸入的。
+    這裡是店家的 AI 助理。這則訊息由 AI 產生，不是人員親手輸入的。
   ai_or_human: |
-    您可以繼續用 AI 詢問或預約，也可以改請店主回覆並稍候。若需要人員，請回覆「請真人回覆」或 HUMAN。
+    您可以繼續用 AI 詢問或預約，也可以改請店主回覆並稍候。若需要人員，請回覆「請真人回覆」或 HUMAN。若不想再收到這個帳號的自動訊息，請回覆 STOP。
   language_fallback: |
     我可以回覆的語言：{languages}。在您選定之前，我會用 {default_language} 回覆。請告訴我您想用的語言。
   ask_keep_pii_in_dm: |
@@ -56,7 +61,7 @@ keys:
   confirm_details: |
     請核對以下預約內容。若正確請回覆 YES；若要修改請直接寫下要改的部分。
     {summary}
-    在您回覆 YES 且店家確認之前，預約尚未成立。
+    在您回覆 YES 且店家確認之前，預約尚未成立。預約確定後，店家會在這段對話傳送來訪提醒。若不需要，隨時回覆 STOP 即可。
   need_explicit_yes: |
     若內容正確，請回覆 YES。若要修改，請寫下要改的地方。
   booking_pending_owner: |
@@ -78,7 +83,7 @@ keys:
     目前不是店主回覆訊息的時間。{expectation}
   reminder: |
     店家提醒（由 AI 發送）：{offering}，{date} {time}（{timezone}）。編號 {booking_id}。地點：{place}。
-    若會前來請回覆 YES；若要取消請回覆 CANCEL {booking_id}。
+    若會前來請回覆 YES；若要取消請回覆 CANCEL {booking_id}。若不需要提醒，請回覆 STOP。
   cancel_received: |
     已收到 {booking_id} 的取消，並已通知店家。若外部預約網站上還有這筆資料，會由店主刪除。請不要再把這次來訪視為已確定的預約。
   cancel_which: |
@@ -104,13 +109,29 @@ keys:
     {date} 公休。營業日：{open_days}。
   customer_cannot_approve: |
     只有店主能核准、拒絕或取消外部網站上的預約。我沒有把剛才的訊息當成店主的決定。
+  public_reply: |
+    這是店家 AI 助理的自動回覆。為了保護您的個人資料，請改用私訊聯絡這個帳號，我們會在私訊繼續。請不要在這裡留下姓名或聯絡方式。
+  opt_out_ack: |
+    了解。這個帳號之後不會再傳自動訊息給您。您已有的預約不會改變，店主必要時可能會直接聯絡您。若您再傳訊息過來，AI 助理會回覆。
+  scam_warning: |
+    請注意：本店唯一的官方 X 帳號是 {handle}。我們不會在訊息中索取密碼、登入或驗證碼、卡號、提款密碼、禮物卡或加密貨幣付款。若有其他帳號自稱本店或要求這些資料，請不要回覆或付款，並向 X 檢舉。
+  media_not_supported: |
+    我無法在這段對話查看照片、影片、語音或檔案。請用文字說明您的需求，或回覆「請真人回覆」或 HUMAN 等候店主。
+  link_not_opened: |
+    為了安全，我不會開啟在這段對話傳來的連結。請把內容用文字寫下。
+  delayed_reply: |
+    抱歉回覆晚了。我們的訊息處理有所延遲。
+  privacy_note: |
+    您的姓名和聯絡方式只會用來處理這筆預約。隱私權政策：{privacy_url}
+  x_profile_bio: |
+    店家官方帳號。私訊由 AI 助理回覆；需要人員請回覆 HUMAN。管理者：{managing_handle}
   owner_handoff: |
     客人要求由人員回覆。
     對話：{conversation_id}
     客人：{handle}
     語言：{language}
     摘要：{summary}
-    這串對話的 AI 回覆已暫停。若要交還給 AI，請在店主的對話裡傳送 RELEASE {conversation_id}。
+    這串對話的 AI 回覆已暫停。您可以直接在 X App 回覆客人。若要交還給 AI，請在店主的對話裡傳送 RELEASE {conversation_id}。
   owner_approval_request: |
     請核准或拒絕一項外部預約操作。
     編號：{booking_id}
@@ -140,3 +161,28 @@ keys:
   owner_release_needed: |
     客人取消了 {booking_id}。外部預約網站尚未變更。若網站上有這筆預約，請由您釋放。
     {summary}
+  owner_draft_waiting: |
+    給 {conversation_id} 的回覆已等候 {minutes} 分鐘，尚未送出。請在與 Bot 的對話中檢查，或直接在 X App 回覆客人。
+  owner_x_degraded: |
+    X 頻道狀態：{status}。在 {until} 之前不會送出自動回覆或提醒。{detail}
+  owner_paused_thread_message: |
+    已暫停的對話收到新訊息。
+    對話：{conversation_id}
+    客人：{handle}
+    AI 仍在暫停中。請在 X App 回覆，或傳送 RELEASE {conversation_id} 交還給 AI。
+  owner_unreadable_conversation: |
+    有一段 X 對話我無法處理，所以沒有回覆。
+    對話：{conversation_id}
+    客人：{handle}
+    原因：{reason}
+    請在 X App 確認。
+  owner_abuse_report: |
+    我已停止回覆一段騷擾或攻擊性的對話。
+    對話：{conversation_id}
+    客人：{handle}
+    摘要：{summary}
+    我沒有封鎖或檢舉該帳號。若您同意，請在 X App 封鎖或檢舉。在您傳送 RELEASE {conversation_id} 之前，AI 會保持暫停。
+  owner_manual_reply_detected: |
+    您已在 {conversation_id} 親自回覆，所以這串對話的 AI 回覆已暫停。想讓 AI 繼續時，請傳送 RELEASE {conversation_id}。
+  owner_opt_out: |
+    {conversation_id} 的客人要求停止自動訊息。之後不會再傳自動訊息或提醒給這位客人。預約維持不變：{booking_ids}。如有需要請您親自聯絡。

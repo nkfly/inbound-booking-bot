@@ -12,11 +12,19 @@ prompts:
   ask_business_identity: |
     Tell me the shop's display name, the legal or trade name, the kind of business, whether you are a sole proprietor or a company, the public area and address customers may be told, and the meeting point. Say what is fictional or private and must not be shown to customers.
   explain_x_permissions: |
-    Connect the shop's own X account with Grok Bot's X connector. I need to read direct messages sent to that account, send direct messages as that account, and, only if you want public replies, read mentions and reply to posts that mention the account. That is how customers reach the shop and how I answer them. Sign in on X's own screen. Do not send me the password.
+    Connect the shop's own X account with Grok Bot's X connector. I need to read direct messages sent to that account, send direct messages as that account, and, only if you want public replies, read mentions and reply to posts that mention the account. That is how customers reach the shop and how I answer them. Sign in on X's own screen. Do not send me the password. The X plugin runs on your own X developer account and uses X API credits that you buy from X, so check the balance at console.x.com.
   explain_x_not_needed: |
     I do not need permission to post promotions, follow or unfollow people, read other accounts' messages, or delete the account. Leave those off if the connector lets you choose.
   ask_x_connect: |
     Connect the shop account now if you can. Tell me the @handle when the connector shows it is connected. If you want to finish the notes first, say SKIP. I will stay in dry run and will not reply to real customers until you connect and explicitly go live.
+  ask_x_send_mode: |
+    How should replies leave the shop account? OWNER is the default: I prepare each X reply as a draft card, and you press Send, edit it, or Discard it. AUTO means I send without asking, and only works if your Grok Bot settings send X messages without drafts. Drafts from my scheduled checks can expire after about 30 minutes, so turn on notifications for this Bot. Reply OWNER or AUTO.
+  explain_x_automated_label: |
+    X expects an account that replies automatically to show the Automated label. In the shop account's X settings, open the automation part of your account information and choose your own personal X account as the managing account. The profile then says it is automated and who runs it. I can also give you a short bio line in each customer language that says an AI assistant replies. Reply DONE with the managing @handle, or NOT NOW. AUTO cannot go live without the label.
+  ask_x_dm_settings: |
+    Most foreign customers do not follow the shop, so in the shop account's message settings, allow message requests from everyone. X hides some requests in a filtered folder without telling you; look there now and then. If X asks you to set a Chat PIN for encrypted messages, keep it to yourself. I will never ask for it. Reply DONE when requests are open, or tell me you want to keep them closed.
+  ask_x_read_test: |
+    Now a read test. From your own personal X account, send a short DM such as TEST to the shop account, then tell me you sent it. I will check that I can read it and note your personal account as an owner channel. I will not reply to it. If I cannot read it, customers who write the same way would never get an answer, so we fix that before going live.
   ask_offerings: |
     List what customers can book. For each one I need a name, what the unit is (a room, seat, table, experience, rental, or guide departure), how many of those units can run at the same time, how many minutes it takes, any gap after it, and the minimum and maximum party size.
   ask_hours: |

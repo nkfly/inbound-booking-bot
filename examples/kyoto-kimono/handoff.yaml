@@ -2,7 +2,8 @@ schema_version: 1
 channels:
   - type: x_dm
     target: "@owner_demo"
-    note: "Fictional owner handle. Prefer the owner's direct chat with Grok Bot for commands."
+    x_user_id: "66000001"
+    note: "Fictional owner handle and id. Prefer the owner's direct chat with Grok Bot for commands."
   - type: email
     target: "owner@example.com"
     note: "Fictional address for the sample."

@@ -1,4 +1,11 @@
+{"ts":"2026-11-30T11:40:20+09:00","actor":"agent","action":"x.message.received","conversation_id":"x:88001001","x_event_id":"1863000000000000101","sample":true}
+{"ts":"2026-11-30T11:40:30+09:00","actor":"agent","action":"x.reply.drafted","conversation_id":"x:88001001","outbound_id":"out-m-customer-1-1","sample":true}
+{"ts":"2026-11-30T11:50:10+09:00","actor":"agent","action":"x.reply.sent","conversation_id":"x:88001001","outbound_id":"out-m-customer-1-1","x_event_id":"1863000000000000102","sample":true}
+{"ts":"2026-11-30T11:50:20+09:00","actor":"agent","action":"x.polled","result":"dm=3 mentions=0 new=1","sample":true}
 {"ts":"2026-11-30T11:58:00+09:00","actor":"agent","action":"availability.checked","booking_id":"BK-2026-0001","source_id":"shop-booking-page","result":"available","sample":true}
 {"ts":"2026-11-30T12:00:00+09:00","actor":"agent","action":"booking.pending_owner","booking_id":"BK-2026-0001","conversation_id":"x:88001001","sample":true}
 {"ts":"2026-11-30T12:06:00+09:00","actor":"owner","action":"booking.approved","booking_id":"BK-2026-0001","result":"DEMO-1001","sample":true}
 {"ts":"2026-11-30T12:07:00+09:00","actor":"agent","action":"booking.confirmed","booking_id":"BK-2026-0001","conversation_id":"x:88001001","sample":true}
+{"ts":"2026-11-30T23:10:00+09:00","actor":"agent","action":"x.public_reply.sent","conversation_id":"x:88001002","outbound_id":"out-m-customer-1-1","x_event_id":"1863000000000000202","sample":true}
+{"ts":"2026-11-30T23:21:00+09:00","actor":"agent","action":"x.opt_out","conversation_id":"x:88001002","sample":true}
+{"ts":"2026-11-30T23:30:20+09:00","actor":"agent","action":"x.polled","result":"dm=4 mentions=1 new=2","sample":true}

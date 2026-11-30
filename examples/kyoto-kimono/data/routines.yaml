@@ -26,6 +26,17 @@ items:
     instruction: |
       Fictional dry_run sample for the two-hour reminder of BK-2026-0001. Do not send a message from this example workspace.
       A live routine would send the reminder template by direct message only when the booking is still confirmed.
+  - id: x-poll
+    kind: x_poll
+    run_at_local: "2026-12-01T08:00:00"
+    timezone: Asia/Tokyo
+    status: scheduled
+    repeat: interval
+    every_minutes: 10
+    grok_routine_ref: ""
+    instruction: |
+      Fictional dry_run sample. Do not read or send X messages from this example workspace.
+      A live poll follows docs/x-channel.md Inbound discovery: gate on mode and x-sync, take the lease, read DMs newest first down to the watermark, read mentions if public replies are on, handle new messages oldest first with docs/runtime.md, then advance the watermark and release the lease.
   - id: daily-no-show-sweep
     kind: no_show_sweep
     run_at_local: "2026-12-01T21:00:00"

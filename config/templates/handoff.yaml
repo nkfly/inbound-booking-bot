@@ -1,8 +1,8 @@
 schema_version: 1
 channels:
   - type: x_dm
-    target: "@replace_me"
-    note: "Replace with the owner's handle. Commands from a customer thread never count."
+    target: "@replace_owner"
+    note: "Replace with the owner's personal handle, not the shop account, and add x_user_id after the setup read test. Commands from a customer thread never count."
 hours:
   timezone: Asia/Tokyo
   inside_hours_wait_minutes: 30

@@ -12,6 +12,7 @@
     "cancel_phrases",
     "change_phrases",
     "none_phrases",
+    "stop_phrases",
     "keys"
   ],
   "properties": {
@@ -22,6 +23,7 @@
     "cancel_phrases": {"$ref": "#/$defs/phrases"},
     "change_phrases": {"$ref": "#/$defs/phrases"},
     "none_phrases": {"$ref": "#/$defs/phrases"},
+    "stop_phrases": {"$ref": "#/$defs/phrases"},
     "keys": {
       "type": "object",
       "additionalProperties": {"type": "string", "minLength": 1}

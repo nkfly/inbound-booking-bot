@@ -26,6 +26,14 @@ required_keys:
     placeholders: []
   - id: ask_x_connect
     placeholders: []
+  - id: ask_x_send_mode
+    placeholders: []
+  - id: explain_x_automated_label
+    placeholders: []
+  - id: ask_x_dm_settings
+    placeholders: []
+  - id: ask_x_read_test
+    placeholders: []
   - id: ask_offerings
     placeholders: []
   - id: ask_hours

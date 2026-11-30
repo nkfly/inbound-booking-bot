@@ -16,7 +16,7 @@
         "required": ["id", "kind", "timezone", "run_at_local", "status", "repeat", "instruction"],
         "properties": {
           "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
-          "kind": {"type": "string", "enum": ["reminder", "no_show_sweep"]},
+          "kind": {"type": "string", "enum": ["reminder", "no_show_sweep", "x_poll"]},
           "booking_id": {"type": "string"},
           "offset_before": {"type": "string", "pattern": "^[1-9][0-9]*(m|h|d)$"},
           "run_at_local": {
@@ -25,7 +25,9 @@
           },
           "timezone": {"type": "string", "minLength": 1},
           "status": {"type": "string", "enum": ["scheduled", "sent", "skipped", "cancelled", "failed"]},
-          "repeat": {"type": "string", "enum": ["none", "daily"]},
+          "repeat": {"type": "string", "enum": ["none", "daily", "interval"]},
+          "every_minutes": {"type": "integer", "minimum": 5, "maximum": 240},
+          "shifted_for_quiet_hours": {"type": "boolean"},
           "grok_routine_ref": {"type": "string"},
           "instruction": {"type": "string", "minLength": 40}
         }
