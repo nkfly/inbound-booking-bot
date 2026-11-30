@@ -1,0 +1,82 @@
+schema_version: 1
+unknown_policy: escalate
+items:
+  - id: access
+    keywords:
+      - "access"
+      - "directions"
+      - "where"
+      - "アクセス"
+      - "怎麼去"
+    answer:
+      en: |
+        TODO: How customers reach the shop. Do not invent landmarks.
+      ja: |
+        TODO: 来店方法。目印を作らないでください。
+      zh-TW: |
+        TODO: 如何抵達。不要編造地標。
+  - id: prices
+    keywords:
+      - "price"
+      - "cost"
+      - "料金"
+      - "價格"
+    answer:
+      en: |
+        TODO: Prices in the shop's own words. Do not compute a total in chat.
+      ja: |
+        TODO: 料金。チャットで合計を計算しないでください。
+      zh-TW: |
+        TODO: 價格。不要在對話中計算總額。
+  - id: payment
+    keywords:
+      - "payment"
+      - "pay"
+      - "支払い"
+      - "付款"
+    answer:
+      en: |
+        TODO: How the shop is paid. State that card numbers are not collected in chat.
+      ja: |
+        TODO: 支払い方法。チャットでカード番号を受け取らないと書いてください。
+      zh-TW: |
+        TODO: 付款方式。請寫明不會在對話中收集卡號。
+  - id: cancellation
+    keywords:
+      - "cancellation"
+      - "cancel policy"
+      - "キャンセル"
+      - "取消"
+    answer:
+      en: |
+        TODO: Cancellation policy. Do not invent a fee.
+      ja: |
+        TODO: キャンセル規定。料金を作らないでください。
+      zh-TW: |
+        TODO: 取消規定。不要編造取消費。
+  - id: languages
+    keywords:
+      - "language"
+      - "english"
+      - "言語"
+      - "語言"
+    answer:
+      en: |
+        TODO: Which languages the shop can actually support.
+      ja: |
+        TODO: 実際に対応できる言語。
+      zh-TW: |
+        TODO: 店裡實際能使用的語言。
+  - id: hours
+    keywords:
+      - "hours"
+      - "open"
+      - "営業時間"
+      - "營業時間"
+    answer:
+      en: |
+        TODO: Hours customers should be told, matching inventory.yaml.
+      ja: |
+        TODO: お客様に伝える営業時間。inventory.yaml と一致させてください。
+      zh-TW: |
+        TODO: 要告訴客人的營業時間，需與 inventory.yaml 一致。

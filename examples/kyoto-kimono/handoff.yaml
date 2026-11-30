@@ -1,0 +1,50 @@
+schema_version: 1
+channels:
+  - type: x_dm
+    target: "@owner_demo"
+    note: "Fictional owner handle. Prefer the owner's direct chat with Grok Bot for commands."
+  - type: email
+    target: "owner@example.com"
+    note: "Fictional address for the sample."
+  - type: phone
+    target: "+81-75-000-0000"
+    note: "Fictional number. Same-day emergencies only. Do not publish it in a public reply."
+hours:
+  timezone: Asia/Tokyo
+  inside_hours_wait_minutes: 30
+  closed_dates:
+    - "2026-01-01"
+    - "2027-01-01"
+  outside_hours_expectation:
+    en: "The owner replies during the next human-reply hours, 10:00-19:00 Japan time, except Wednesday."
+    ja: "担当者は、次回の対応時間（日本時間 10:00-19:00、水曜を除く）に返信します。"
+    zh-TW: "店主會在下一段服務時間回覆（日本時間 10:00-19:00，週三除外）。"
+  weekly:
+    mon:
+      - "10:00-19:00"
+    tue:
+      - "10:00-19:00"
+    wed: []
+    thu:
+      - "10:00-19:00"
+    fri:
+      - "10:00-19:00"
+    sat:
+      - "10:00-19:00"
+    sun:
+      - "10:00-19:00"
+pause_ai: true
+owner_commands:
+  approve:
+    - "APPROVE"
+  reject:
+    - "REJECT"
+  release:
+    - "RELEASE"
+    - "戻して"
+  arrived:
+    - "ARRIVED"
+  no_show:
+    - "NO-SHOW"
+  pause:
+    - "PAUSE"

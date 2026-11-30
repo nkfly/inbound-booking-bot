@@ -1,0 +1,43 @@
+locale: en
+label: English
+prompts:
+  welcome: |
+    I can set up an AI booking assistant for your shop. It replies to foreign customers on X, using notes and booking pages you control. I will ask one topic at a time and write the answers into a private workspace.
+  confirm_owner_language: |
+    I will guide setup in {language_label}. Reply YES to continue in this language, or name one of English, 日本語, or 繁體中文.
+  explain_scope: |
+    Phase 1 covers language, your X account, bookable offerings, how I check availability, FAQ answers, human handoff, reminders, and no-show notes. Customer data stays in your private workspace, not in the public framework repo.
+  explain_phase_boundary: |
+    I will not take payments, deposits, card numbers, or gift-card codes. I will not ask customers for those in direct messages. Deposits are a later phase and are not built here.
+  ask_business_identity: |
+    Tell me the shop's display name, the legal or trade name, the kind of business, whether you are a sole proprietor or a company, the public area and address customers may be told, and the meeting point. Say what is fictional or private and must not be shown to customers.
+  explain_x_permissions: |
+    Connect the shop's own X account with Grok Bot's X connector. I need to read direct messages sent to that account, send direct messages as that account, and, only if you want public replies, read mentions and reply to posts that mention the account. That is how customers reach the shop and how I answer them. Sign in on X's own screen. Do not send me the password.
+  explain_x_not_needed: |
+    I do not need permission to post promotions, follow or unfollow people, read other accounts' messages, or delete the account. Leave those off if the connector lets you choose.
+  ask_x_connect: |
+    Connect the shop account now if you can. Tell me the @handle when the connector shows it is connected. If you want to finish the notes first, say SKIP. I will stay in dry run and will not reply to real customers until you connect and explicitly go live.
+  ask_offerings: |
+    List what customers can book. For each one I need a name, what the unit is (a room, seat, table, experience, rental, or guide departure), how many of those units can run at the same time, how many minutes it takes, any gap after it, and the minimum and maximum party size.
+  ask_hours: |
+    What days and hours can a visit start and end? Use Asia/Tokyo unless the shop really uses another zone. Name weekly closed days, extra closed dates, and whether start times fall on a 15, 30, or 60 minute grid.
+  ask_inventory_source: |
+    Where is the real availability: a public booking page I should open in the browser, an API, Google Calendar, or only you? The local files I write are a record and a short hold. They are not the source of truth. Give the page URL if there is one. Do not put passwords or access tokens in the answer.
+  ask_browser_hints: |
+    Describe how a free slot looks on that page, in words. For example, which heading to look for and which words mean full. Tell me what I must not click during a check. If a login or captcha appears, I will stop and ask you to sign in yourself on the computer.
+  ask_approval_policy: |
+    I recommend that I ask you before I submit, change, or cancel anything on an external booking site. That is the default. Reply KEEP if you want that approval, or AUTO only if you explicitly want me to submit without asking. I still stop if a payment form appears, and I never type card data.
+  ask_faq: |
+    I need your words for access, prices, payment, cancellation, languages you support, and hours. I will answer customers only from these notes. I will not invent prices, totals, or policies. Payment notes must say that card numbers are not collected in chat. If you are unsure, say so and I will leave that item for you to confirm.
+  ask_handoff: |
+    How should I reach you when a customer wants a person? Give an X handle, email, or phone. What hours do you personally reply, and about how many minutes should I tell the customer to expect during those hours? Outside those hours I will say you will reply at the next open time, and I will stop AI replies on that thread until you release it.
+  ask_reminder_offsets: |
+    The default reminders are 24 hours and 2 hours before the visit. Say if you want different offsets. If the customer does not reply, I tell you and I do not cancel automatically. A daily check after closing can mark a no-show once your grace period has passed. The default grace is 30 minutes after the end time, and the daily check is 21:00.
+  safety_summary: |
+    Before any customer is served, please confirm you understand: the first reply says it is AI; facts come only from your files and a fresh availability check; I ask before irreversible actions on booking sites when that setting is on; I never collect card data in chat; you remain responsible for the shop, the replies, and honoring a confirmed booking. Reply with the exact text YES I UNDERSTAND.
+  files_written: |
+    I wrote the workspace to {workspace}. It is in dry run. Customer data must stay out of the public GitHub repository.
+  dry_run_next: |
+    Dry run is on, so I will not send X messages to real customers and I will not submit forms on booking sites. You can role-play a customer here. Say when you want the validator run.
+  go_live_question: |
+    Going live lets me reply on the connected X account and, after your approval settings, act on the booking sources. Do this only after the validator passes and you have read the safety summary. If you want that, reply with the exact text YES GO LIVE. Until then I stay in dry run.

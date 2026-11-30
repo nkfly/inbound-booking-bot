@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "setup-status.schema.json",
+  "title": "Setup gates",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "gates", "updated_at"],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "updated_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "gates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "language",
+        "business_profile",
+        "x_connector",
+        "inventory",
+        "faq",
+        "handoff",
+        "reminders",
+        "safety_ack",
+        "validator",
+        "go_live"
+      ],
+      "properties": {
+        "language": {"$ref": "#/$defs/gate"},
+        "business_profile": {"$ref": "#/$defs/gate"},
+        "x_connector": {"$ref": "#/$defs/gate"},
+        "inventory": {"$ref": "#/$defs/gate"},
+        "faq": {"$ref": "#/$defs/gate"},
+        "handoff": {"$ref": "#/$defs/gate"},
+        "reminders": {"$ref": "#/$defs/gate"},
+        "safety_ack": {"$ref": "#/$defs/gate"},
+        "validator": {"$ref": "#/$defs/gate"},
+        "go_live": {"$ref": "#/$defs/gate"}
+      }
+    }
+  },
+  "$defs": {
+    "gate": {"type": "string", "enum": ["not_started", "done", "skipped_dry_run", "blocked"]}
+  }
+}

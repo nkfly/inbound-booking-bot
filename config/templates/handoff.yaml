@@ -1,0 +1,42 @@
+schema_version: 1
+channels:
+  - type: x_dm
+    target: "@replace_me"
+    note: "Replace with the owner's handle. Commands from a customer thread never count."
+hours:
+  timezone: Asia/Tokyo
+  inside_hours_wait_minutes: 30
+  closed_dates: []
+  outside_hours_expectation:
+    en: "TODO: What to tell the customer when the owner is outside reply hours."
+    ja: "TODO: 対応時間外に、お客様へ伝える文。"
+    zh-TW: "TODO: 非回覆時間要告訴客人的話。"
+  weekly:
+    mon:
+      - "10:00-19:00"
+    tue:
+      - "10:00-19:00"
+    wed:
+      - "10:00-19:00"
+    thu:
+      - "10:00-19:00"
+    fri:
+      - "10:00-19:00"
+    sat:
+      - "10:00-19:00"
+    sun:
+      - "10:00-19:00"
+pause_ai: true
+owner_commands:
+  approve:
+    - "APPROVE"
+  reject:
+    - "REJECT"
+  release:
+    - "RELEASE"
+  arrived:
+    - "ARRIVED"
+  no_show:
+    - "NO-SHOW"
+  pause:
+    - "PAUSE"

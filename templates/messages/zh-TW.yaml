@@ -1,0 +1,142 @@
+locale: zh-TW
+label: 繁體中文
+human_request_phrases:
+  - "HUMAN"
+  - "請真人回覆"
+  - "找店主"
+confirm_phrases:
+  - "YES"
+  - "確認"
+  - "正確"
+cancel_phrases:
+  - "CANCEL"
+  - "取消預約"
+change_phrases:
+  - "CHANGE"
+  - "修改"
+none_phrases:
+  - "NONE"
+  - "無"
+keys:
+  ai_disclosure: |
+    這則即時回覆是由 AI 產生的，不是人員親手輸入的。
+  ai_or_human: |
+    您可以繼續用 AI 詢問或預約，也可以改請店主回覆並稍候。若需要人員，請回覆「請真人回覆」或 HUMAN。
+  language_fallback: |
+    我可以回覆的語言：{languages}。在您選定之前，我會用 {default_language} 回覆。請告訴我您想用的語言。
+  ask_keep_pii_in_dm: |
+    為了不把您的姓名和聯絡方式留在公開貼文下，預約的後續請改用私訊。請私訊這個帳號。
+  faq_unknown: |
+    店家資料裡沒有這項答案，我不能臆測。我可以改請店主確認，您也可以回覆「請真人回覆」或 HUMAN。
+  clarify_intent: |
+    我可以回答這間店的問題，或協助預約。請問您想詢問，還是想預約？
+  ask_which_offering: |
+    您想預約哪一項？
+    {offering_list}
+  ask_date: |
+    請問想預約哪一天？時區是 {timezone}。寫成 2026-12-15 這種日期最清楚。
+  ask_time: |
+    請問希望的開始時間？這天的營業時間是 {hours_that_day}。{offering} 大約需要 {duration_minutes} 分鐘，而且必須在營業時間內結束。
+  ask_party_size: |
+    請問一共幾位（含您本人）？此方案可接受 {party_size_min} 到 {party_size_max} 位。
+  ask_name: |
+    請問預約要登記的姓名？
+  ask_contact: |
+    請留下店家能聯絡您的電子郵件或電話。請不要傳送卡號或密碼。
+  ask_special_requests: |
+    若有尺寸、無障礙或特殊場合等需求，請寫下。沒有的話請回覆 NONE 或「無」。請不要寫入付款卡資料。
+  checking_availability: |
+    謝謝。我正在查 {offering} 在 {date} {time}、{party_size} 位是否有空位。目前還沒有完成預約。
+  available: |
+    {offering} 在 {date} {time}（{timezone}）、{party_size} 位看起來有空位。目前還沒有完成預約。
+  unavailable: |
+    那個時段沒有空位。較接近的可選時間：{alternatives}。若都不適合，請給我另一個日期。
+  availability_uncertain: |
+    我無法可靠地讀取空位，因此沒有幫您預約。我會請店主確認。您也可以回覆「請真人回覆」或 HUMAN 並等候。
+  confirm_details: |
+    請核對以下預約內容。若正確請回覆 YES；若要修改請直接寫下要改的部分。
+    {summary}
+    在您回覆 YES 且店家確認之前，預約尚未成立。
+  need_explicit_yes: |
+    若內容正確，請回覆 YES。若要修改，請寫下要改的地方。
+  booking_pending_owner: |
+    謝謝。我已請店主確認這筆預約。在店主同意前，預約尚未確定。編號：{booking_id}。
+    {summary}
+  booking_confirmed: |
+    您的預約已確定。編號：{booking_id}。
+    {summary}
+    若要取消，請回覆 CANCEL {booking_id}。
+  booking_failed: |
+    我無法在店家的預約頁面完成這筆預約，因此尚未確定。已通知店主。編號：{booking_id}。
+  slot_taken: |
+    在最後確認前，這個時段已被訂走，所以我沒有建立預約。其他可選時間：{alternatives}。
+  handoff_ack: |
+    我已請店主接手這段對話。在店主回覆或把對話交還給 AI 之前，AI 不會再傳訊息到這串對話。
+  handoff_wait_inside: |
+    在今天的服務時間內，店主通常會在約 {minutes} 分鐘內回覆。
+  handoff_wait_outside: |
+    目前不是店主回覆訊息的時間。{expectation}
+  reminder: |
+    店家提醒（由 AI 發送）：{offering}，{date} {time}（{timezone}）。編號 {booking_id}。地點：{place}。
+    若會前來請回覆 YES；若要取消請回覆 CANCEL {booking_id}。
+  cancel_received: |
+    已收到 {booking_id} 的取消，並已通知店家。若外部預約網站上還有這筆資料，會由店主刪除。請不要再把這次來訪視為已確定的預約。
+  cancel_which: |
+    您有一筆以上的有效預約。要取消哪一個編號？{booking_ids}
+  cancel_unknown: |
+    找不到可取消的有效預約。若您有編號請傳給我；若不確定，請回覆「請真人回覆」或 HUMAN。
+  no_show_note: |
+    {date} {time} 的 {booking_id} 沒有完成報到，店家已記為未到並釋出該時段。若這是誤會，請直接回覆，店主會再確認。若想改期，請提供新的日期和時間。
+  outside_scope: |
+    這個帳號只協助這間店的詢問與預約，無法處理這項請求。
+  do_not_send_payment_data: |
+    請不要在這段對話傳送卡號、禮物卡代碼或密碼。店家不會在這裡跟您索取。
+  thanks_confirmed_attendance: |
+    謝謝您確認會前來。我們期待見到您。編號 {booking_id}。
+  thanks_on_site: |
+    謝謝您告知已抵達。我會轉告店家。編號 {booking_id}。
+  booking_status: |
+    目前記錄如下。狀態：{status}。編號 {booking_id}。
+    {summary}
+  hold_expired: |
+    暫時保留已過期，所以還沒有預約成功。我會再查一次同一個時段。
+  closed_day: |
+    {date} 公休。營業日：{open_days}。
+  customer_cannot_approve: |
+    只有店主能核准、拒絕或取消外部網站上的預約。我沒有把剛才的訊息當成店主的決定。
+  owner_handoff: |
+    客人要求由人員回覆。
+    對話：{conversation_id}
+    客人：{handle}
+    語言：{language}
+    摘要：{summary}
+    這串對話的 AI 回覆已暫停。若要交還給 AI，請在店主的對話裡傳送 RELEASE {conversation_id}。
+  owner_approval_request: |
+    請核准或拒絕一項外部預約操作。
+    編號：{booking_id}
+    {summary}
+    核准請回 APPROVE {booking_id}，拒絕請回 REJECT {booking_id}。目前還沒有送到外部網站。
+  owner_booking_confirmed: |
+    已把預約 {booking_id} 記錄為確定。
+    {summary}
+  owner_customer_cancelled: |
+    客人取消了 {booking_id}。
+    {summary}
+  owner_reminder_no_reply: |
+    {booking_id} 的提醒沒有回覆。預約仍保留，沒有自動取消。
+    {summary}
+  owner_no_show: |
+    已把 {booking_id} 記為未到。沒有收取任何費用。
+    {summary}
+  owner_availability_uncertain: |
+    空位查詢結果不明，所以沒有建立預約。請直接查看預約來源。
+    {summary}
+  owner_external_action_failed: |
+    {booking_id} 在外部預約網站的操作失敗。已告訴客人這筆預約尚未確定。
+    {summary}
+  owner_customer_reports_on_site: |
+    客人表示已經抵達。尚未標記為已到。若要標記，請傳送 ARRIVED {booking_id}。
+    {summary}
+  owner_release_needed: |
+    客人取消了 {booking_id}。外部預約網站尚未變更。若網站上有這筆預約，請由您釋放。
+    {summary}

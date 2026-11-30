@@ -1,0 +1,56 @@
+schema_version: 1
+fixture: template
+mode: dry_run
+business:
+  id: replace-me
+  display_name: "TODO: Shop display name"
+  legal_name: "TODO: Legal or trade name"
+  kind: other
+  operator:
+    role: sole_proprietor
+  description: "TODO: One sentence about what the shop offers."
+  location:
+    country: JP
+    postal_code: "000-0000"
+    address: "TODO: Address customers may be told"
+    public_area: "TODO: Neighborhood customers may be told"
+    meeting_point: "TODO: Where customers should meet the shop"
+languages:
+  owner: ja
+  customers:
+    - en
+    - ja
+    - zh-TW
+  customer_default: en
+timezone: Asia/Tokyo
+currency: JPY
+x:
+  handle: "@replace_me"
+  connected: false
+  accept_dms: true
+  accept_public_replies: true
+safety:
+  require_owner_approval_before_external_booking: true
+  require_owner_approval_before_external_cancel: true
+  never_collect_payment_data_in_chat: true
+  move_personal_details_to_dm: true
+safety_ack:
+  recorded: false
+  phrase: ""
+  at: ""
+  note: "Set recorded only after the owner replies YES I UNDERSTAND."
+go_live:
+  approved: false
+  phrase: ""
+  at: ""
+  note: "Set approved only after the owner replies YES GO LIVE."
+reminders:
+  offsets_before:
+    - 24h
+    - 2h
+  no_reply_notifies_owner: true
+  no_show_grace_after_end: 30m
+  no_show_sweep_local_time: "21:00"
+data_dir: data
+notes_for_agent: |
+  Blank workspace copied from the framework templates. Replace every TODO, set fixture to owner, and keep mode dry_run until the owner sends YES GO LIVE. Do not put customer data in the public repository.

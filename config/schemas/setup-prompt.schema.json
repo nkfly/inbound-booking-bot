@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "setup-prompt.schema.json",
+  "title": "Owner setup prompts",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["locale", "label", "prompts"],
+  "properties": {
+    "locale": {"type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$"},
+    "label": {"type": "string", "minLength": 1},
+    "prompts": {
+      "type": "object",
+      "additionalProperties": {"type": "string", "minLength": 1}
+    }
+  }
+}

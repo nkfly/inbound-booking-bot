@@ -1,0 +1,41 @@
+schema_version: 1
+name: inbound-booking-bot
+phase: 1
+repository: https://github.com/nkfly/inbound-booking-bot
+entry: AGENT.md
+owner_setup_sentence:
+  en: "Read https://github.com/nkfly/inbound-booking-bot and set me up."
+  ja: "https://github.com/nkfly/inbound-booking-bot を読んで、セットアップして。"
+  zh-TW: "請閱讀 https://github.com/nkfly/inbound-booking-bot ，並幫我完成設定。"
+minimum_locales:
+  - en
+  - ja
+  - zh-TW
+read_order:
+  setup:
+    - AGENT.md
+    - framework.yaml
+    - docs/setup.md
+    - docs/x-channel.md
+    - docs/inventory.md
+    - docs/data-model.md
+    - docs/safety.md
+    - templates/setup/index.yaml
+    - templates/messages/index.yaml
+    - config/templates/business.yaml
+  runtime:
+    - AGENT.md
+    - docs/runtime.md
+    - docs/inventory.md
+    - docs/data-model.md
+    - docs/safety.md
+    - docs/x-channel.md
+    - templates/messages/index.yaml
+paths:
+  schemas: config/schemas
+  message_catalogs: templates/messages
+  setup_prompts: templates/setup
+  config_templates: config/templates
+  example: examples/kyoto-kimono
+  validator: tools/validate.py
+  roadmap: docs/roadmap.md

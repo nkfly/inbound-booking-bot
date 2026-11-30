@@ -1,0 +1,52 @@
+schema_version: 1
+locales:
+  - id: en
+    file: en.yaml
+    label: English
+  - id: ja
+    file: ja.yaml
+    label: 日本語
+  - id: zh-TW
+    file: zh-TW.yaml
+    label: 繁體中文
+required_keys:
+  - id: welcome
+    placeholders: []
+  - id: confirm_owner_language
+    placeholders: [language_label]
+  - id: explain_scope
+    placeholders: []
+  - id: explain_phase_boundary
+    placeholders: []
+  - id: ask_business_identity
+    placeholders: []
+  - id: explain_x_permissions
+    placeholders: []
+  - id: explain_x_not_needed
+    placeholders: []
+  - id: ask_x_connect
+    placeholders: []
+  - id: ask_offerings
+    placeholders: []
+  - id: ask_hours
+    placeholders: []
+  - id: ask_inventory_source
+    placeholders: []
+  - id: ask_browser_hints
+    placeholders: []
+  - id: ask_approval_policy
+    placeholders: []
+  - id: ask_faq
+    placeholders: []
+  - id: ask_handoff
+    placeholders: []
+  - id: ask_reminder_offsets
+    placeholders: []
+  - id: safety_summary
+    placeholders: []
+  - id: files_written
+    placeholders: [workspace]
+  - id: dry_run_next
+    placeholders: []
+  - id: go_live_question
+    placeholders: []

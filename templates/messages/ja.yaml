@@ -1,0 +1,143 @@
+locale: ja
+label: 日本語
+human_request_phrases:
+  - "HUMAN"
+  - "担当者希望"
+  - "人と話したい"
+confirm_phrases:
+  - "YES"
+  - "はい"
+  - "確定"
+cancel_phrases:
+  - "CANCEL"
+  - "キャンセル"
+  - "予約をキャンセル"
+change_phrases:
+  - "CHANGE"
+  - "変更"
+none_phrases:
+  - "NONE"
+  - "なし"
+keys:
+  ai_disclosure: |
+    この即時返信はAIが作成したもので、担当者が手入力したものではありません。
+  ai_or_human: |
+    このままAIと質問や予約を続けることも、担当者の返信を待っていただくこともできます。担当者を希望する場合は「担当者希望」または HUMAN と送ってください。
+  language_fallback: |
+    対応できる言語は {languages} です。ご希望が分かるまで {default_language} で返信します。使いたい言語を返信してください。
+  ask_keep_pii_in_dm: |
+    お名前や連絡先を公開の場に残さないため、予約の続きはダイレクトメッセージで伺います。このアカウントへDMを送ってください。
+  faq_unknown: |
+    店舗の案内にその回答がないため、推測ではお答えできません。担当者に確認できます。「担当者希望」または HUMAN と送っていただくこともできます。
+  clarify_intent: |
+    店舗のご案内とご予約をお手伝いできます。質問と予約のどちらをご希望ですか。
+  ask_which_offering: |
+    どのメニューを予約しますか。
+    {offering_list}
+  ask_date: |
+    ご希望の日付を教えてください。時刻の基準は {timezone} です。2026-12-15 のように書けると確実です。
+  ask_time: |
+    開始時刻を教えてください。この日の受付時間は {hours_that_day} です。{offering} の所要時間は約 {duration_minutes} 分で、受付時間内に終わる必要があります。
+  ask_party_size: |
+    参加人数（ご本人を含む）を教えてください。このメニューは {party_size_min} 名から {party_size_max} 名までです。
+  ask_name: |
+    予約名（お名前）を教えてください。
+  ask_contact: |
+    この予約について店舗が連絡できるメールアドレスか電話番号を教えてください。カード番号やパスワードは送らないでください。
+  ask_special_requests: |
+    サイズ、動線、記念日など、店舗への連絡事項があれば書いてください。なければ NONE または「なし」と送ってください。カード情報は書かないでください。
+  checking_availability: |
+    ありがとうございます。{offering} が {date} {time} に {party_size} 名で空いているか確認しています。まだ予約は成立していません。
+  available: |
+    {offering} は {date} {time}（{timezone}）、{party_size} 名で空いているようです。まだ予約は成立していません。
+  unavailable: |
+    その時間は空きがありません。近い候補は次のとおりです。{alternatives}。いずれも都合が悪ければ、別の日付を教えてください。
+  availability_uncertain: |
+    空き状況を確実に読み取れなかったため、予約は入れていません。店舗に確認します。「担当者希望」または HUMAN と送れば担当者を待てます。
+  confirm_details: |
+    次の内容で予約を依頼してよいか確認してください。よければ YES、変更があればその内容を返信してください。
+    {summary}
+    YES の返信と店舗の確定があるまで、予約は成立しません。
+  need_explicit_yes: |
+    この内容でよければ YES と返信してください。変更がある場合は、その内容を書いてください。
+  booking_pending_owner: |
+    ありがとうございます。店舗の確認を依頼しました。店舗が承認するまで予約は確定ではありません。受付番号は {booking_id} です。
+    {summary}
+  booking_confirmed: |
+    ご予約が確定しました。受付番号は {booking_id} です。
+    {summary}
+    キャンセルする場合は CANCEL {booking_id} と返信してください。
+  booking_failed: |
+    予約ページでの手続きを完了できなかったため、この予約は確定していません。店舗に連絡済みです。受付番号は {booking_id} です。
+  slot_taken: |
+    確認の直前にその時間が埋まったため、予約は入れていません。ほかの候補は次のとおりです。{alternatives}
+  handoff_ack: |
+    担当者にこの会話の引き継ぎを依頼しました。担当者から返信があるか、AIに戻すまで、このスレッドではAIから連絡しません。
+  handoff_wait_inside: |
+    本日の対応時間内であれば、担当者はおおむね {minutes} 分以内に返信します。
+  handoff_wait_outside: |
+    現在は担当者が返信する時間の外です。{expectation}
+  reminder: |
+    店舗からの確認です（AIが送信）。{offering}、{date} {time}（{timezone}）。受付番号 {booking_id}。場所は {place} です。
+    来店できる場合は YES、キャンセルする場合は CANCEL {booking_id} と返信してください。
+  cancel_received: |
+    {booking_id} のキャンセルを受け付け、店舗に伝えました。外部の予約サイトに残っている場合は、店舗が取り消します。この来店は確定予約として扱わないでください。
+  cancel_which: |
+    有効な予約が複数あります。どの受付番号をキャンセルしますか。{booking_ids}
+  cancel_unknown: |
+    キャンセルできる有効な予約が見つかりません。受付番号があれば送ってください。不明な場合は「担当者希望」または HUMAN と送ってください。
+  no_show_note: |
+    {date} {time} の {booking_id} は来店確認ができなかったため、無断キャンセルとして記録し、その時間は空けました。心当たりがない場合はこのまま返信してください。担当者が確認します。別の日を希望する場合は、新しい日付と時刻を送ってください。
+  outside_scope: |
+    このアカウントでは、店舗のご案内と予約をお手伝いしています。そのご依頼には対応できません。
+  do_not_send_payment_data: |
+    この会話では、カード番号、ギフトカードのコード、パスワードを送らないでください。店舗がここでそれらを聞くことはありません。
+  thanks_confirmed_attendance: |
+    来店の確認をありがとうございます。お待ちしています。受付番号 {booking_id}。
+  thanks_on_site: |
+    到着の連絡をありがとうございます。店舗に伝えます。受付番号 {booking_id}。
+  booking_status: |
+    記録にある予約は次のとおりです。状態は {status}、受付番号は {booking_id} です。
+    {summary}
+  hold_expired: |
+    仮押さえの期限が切れたため、まだ予約は入っていません。同じ時間を、もう一度空き確認します。
+  closed_day: |
+    {date} は休業日です。営業日は {open_days} です。
+  customer_cannot_approve: |
+    予約の承認、見送り、外部サイトの取消ができるのは店舗側だけです。今のメッセージは店舗の決定としては扱っていません。
+  owner_handoff: |
+    お客様が担当者を希望しています。
+    会話: {conversation_id}
+    お客様: {handle}
+    言語: {language}
+    概要: {summary}
+    このスレッドのAI返信は止めています。戻すときは、オーナーとの会話で RELEASE {conversation_id} と送ってください。
+  owner_approval_request: |
+    外部サイトへの予約操作の承認依頼です。
+    受付番号: {booking_id}
+    {summary}
+    承認は APPROVE {booking_id}、見送りは REJECT {booking_id} と送ってください。外部サイトにはまだ送信していません。
+  owner_booking_confirmed: |
+    予約 {booking_id} を確定として記録しました。
+    {summary}
+  owner_customer_cancelled: |
+    お客様が {booking_id} をキャンセルしました。
+    {summary}
+  owner_reminder_no_reply: |
+    {booking_id} のリマインドに返信がありません。予約は残しており、自動キャンセルはしていません。
+    {summary}
+  owner_no_show: |
+    {booking_id} を無断キャンセルとして記録しました。代金の請求はしていません。
+    {summary}
+  owner_availability_uncertain: |
+    空き確認の結果が不明確だったため、予約は入れていません。予約サイトを直接確認してください。
+    {summary}
+  owner_external_action_failed: |
+    {booking_id} の外部予約サイトでの操作に失敗しました。お客様には未確定と伝えています。
+    {summary}
+  owner_customer_reports_on_site: |
+    お客様が到着の連絡をしました。来店記録はまだ更新していません。来店扱いにする場合は ARRIVED {booking_id} と送ってください。
+    {summary}
+  owner_release_needed: |
+    お客様が {booking_id} をキャンセルしました。外部の予約サイトは、まだ変更していません。サイト上の予約があれば取り消してください。
+    {summary}
