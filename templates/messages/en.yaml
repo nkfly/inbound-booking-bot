@@ -28,8 +28,6 @@ keys:
     You can keep chatting with the AI to ask questions or make a booking, or you can ask for a person and wait. Reply HUMAN if you want the owner to take over this chat. Reply STOP if you want no more automated messages from this account.
   language_fallback: |
     I can reply in: {languages}. I will keep using {default_language} until you tell me which you prefer.
-  ask_keep_pii_in_dm: |
-    To keep your name and contact details off this public post, I will continue the booking in a direct message. Please DM this account.
   faq_unknown: |
     I don't have that in the shop notes, so I won't guess. I can ask the owner, or you can reply HUMAN and wait for them.
   clarify_intent: |

@@ -29,8 +29,6 @@ keys:
     您可以繼續用 AI 詢問或預約，也可以改請店主回覆並稍候。若需要人員，請回覆「請真人回覆」或 HUMAN。若不想再收到這個帳號的自動訊息，請回覆 STOP。
   language_fallback: |
     我可以回覆的語言：{languages}。在您選定之前，我會用 {default_language} 回覆。請告訴我您想用的語言。
-  ask_keep_pii_in_dm: |
-    為了不把您的姓名和聯絡方式留在公開貼文下，預約的後續請改用私訊。請私訊這個帳號。
   faq_unknown: |
     店家資料裡沒有這項答案，我不能臆測。我可以改請店主確認，您也可以回覆「請真人回覆」或 HUMAN。
   clarify_intent: |

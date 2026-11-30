@@ -16,8 +16,6 @@ required_keys:
     placeholders: []
   - id: language_fallback
     placeholders: [languages, default_language]
-  - id: ask_keep_pii_in_dm
-    placeholders: []
   - id: faq_unknown
     placeholders: []
   - id: clarify_intent
