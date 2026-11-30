@@ -78,7 +78,7 @@ Each history item may carry `channel` (`x_dm` or `x_public`), `x_event_id`, `out
 
 | Field | Meaning |
 | --- | --- |
-| `id` | `out-<customer message id>-<part>`, `out-reminder-<routine id>-1`, or `out-notice-<booking id>-<event>-1`. Never reused. |
+| `id` | `out-<customer message id>-<part>`, `out-reminder-<routine id>-1`, or `out-notice-<booking or check id>-<event>-1`. Never reused. |
 | `turn` | Groups the parts of one reply. Only one turn may be open at a time. |
 | `in_reply_to` | Customer message ids this turn answers. A customer message is answered by at most one sent turn. |
 | `kind` | `reply`, `public_reply`, `reminder`, or `notice`. |

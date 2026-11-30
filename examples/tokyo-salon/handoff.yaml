@@ -3,6 +3,10 @@ channels:
   - type: grok_chat
     target: "owner chat"
     note: "The owner's chat with Grok Bot, in 繁體中文. Notifications and commands."
+  - type: x_dm
+    target: "@lin_owner_demo"
+    x_user_id: "69000001"
+    note: "Fictional. Lin's personal account, recorded by the setup read test. Commands from it count; the owner chat is preferred."
   - type: email
     target: "komorebi.owner@example.com"
     note: "Fictional. Copy of handoff notices only if a mail connector can send."

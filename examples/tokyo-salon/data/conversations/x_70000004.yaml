@@ -1,6 +1,7 @@
 schema_version: 1
 conversation_id: "x:70000004"
 channel: x_dm
+x_dm_conversation_id: "70000004-71000001"
 customer:
   x_user_id: "70000004"
   handle: "@anon_demo_404"
@@ -13,12 +14,24 @@ paused_reason: "flagged: abuse"
 disclosure_sent: false
 active_booking_id: ""
 last_inbound_message_id: "m-c1"
+reminder_consent: false
+opt_out:
+  opted_out: false
+  at: ""
+moderation:
+  status: abusive
+  at: "2026-11-30T22:40:20+09:00"
+  note: "Insults and a threat in the first message. Fictional sample."
+delivery:
+  status: ok
 collected:
   intent: unknown
 history:
   - id: m-c1
     at: "2026-11-30T22:40:00+09:00"
     role: customer
+    channel: x_dm
+    x_event_id: "1870000000000000029"
     text: |
       [abusive message]
 updated_at: "2026-11-30T22:40:00+09:00"
