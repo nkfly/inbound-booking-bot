@@ -4,7 +4,9 @@ Availability lives on the owner's booking page, API, or calendar. `inventory.yam
 
 An offering is one bookable product. Its `resource_id` is the physical or staff resource it consumes. Offerings that share a resource share `units_available`. A local overlap on that resource is a warning that you must re-check the external source before you confirm.
 
-One booking uses one unit for `[start, end + buffer)`, whatever the party size. A party of three in one dressing room is one unit. When every guest needs their own unit (one stylist per person), the offering has `party_size_max: 1`, and a group is handed to the owner.
+By default one booking uses one unit for `[start, end + buffer)`, whatever the party size. A party of three in one dressing room is one unit. When every guest needs their own unit (one stylist per person), the offering sets `units_per_guest`, and a booking uses party size × `units_per_guest` units at once. `party_size_max` × `units_per_guest` is never more than `units_available`, so every allowed party can fit on an empty day.
+
+`resource_options` names the units of the pool that a customer may choose: stylists for 指名, or rooms. Each has a stable `id` and a public `name` per language. A booking that names options stores their ids in `resource_option_ids`; a named unit can hold only one booking at a time. Units that are not named, and guests with no preference, take any free unit. A request past these limits (bigger party, unknown name, nothing free) goes to the owner, as **Groups and named staff** in `docs/runtime.md` describes.
 
 Every source has a repository-relative `playbook` under `docs/playbooks/`. Read
 the [playbook index](playbooks/index.md), then that source's playbook before its
@@ -20,14 +22,14 @@ Do this before any browser or API call.
 1. Resolve the date in `business.timezone`. "Tomorrow" and 「明日」 use that clock. If a numeric date is ambiguous, ask. Show the ISO date in the summary.
 2. If the weekday has no ranges, or the date is in `closed_dates`, send `closed_day`. Do not browse.
 3. A start is legal when it aligns to `slot_grid_minutes`, and `start + duration_minutes` is still inside one open range on that day. The buffer is extra time the resource stays busy after `end`. It is not shown as the customer's end time. Visits do not cross midnight in this phase.
-4. Reject a party size outside `party_size_min` and `party_size_max`.
-5. Count local bookings in `pending_owner`, `confirmed`, or `held_local` with an unexpired hold that overlap `[start, end + buffer)` on that `resource_id`. If they already use every unit, treat the slot as taken locally and still tell the customer you must re-check the external source if any unit might have been released there.
+4. Reject a party size outside `party_size_min` and `party_size_max`, and a named option that is not in this offering's `resource_options`. Neither goes to the source.
+5. Count the units used by local bookings in `pending_owner`, `confirmed`, or `held_local` with an unexpired hold that overlap `[start, end + buffer)` on that `resource_id`. Each uses party size × `units_per_guest`, or one without it. If those units plus the units this request needs are more than `units_available`, or a requested option is already named on one of those bookings, treat the slot as taken locally, and still tell the customer you must re-check the external source if any unit might have been released there.
 
 Passing the preflight does not mean the slot is free. Alternatives you offer must pass steps 2 to 4 for the requested offering, not only appear free on the page.
 
 ## Result
 
-Write `data/checks/CHK-YYYYMMDD-NNNN.yaml` before you tell the customer the result. `result` is `available`, `unavailable`, or `uncertain`. `evidence` quotes what you saw. Do not upgrade `uncertain` to `available`.
+Write `data/checks/CHK-YYYYMMDD-NNNN.yaml` before you tell the customer the result. `result` is `available`, `unavailable`, or `uncertain`. `evidence` quotes what you saw. Do not upgrade `uncertain` to `available`. When the party uses more than one unit, record `units_needed`. When the customer named options, record their `resource_option_ids`; `available` then means each named unit was free, and enough other units for the rest of the party.
 
 ## Check with the computer
 
@@ -37,7 +39,7 @@ Default method: `computer_use`.
 2. Read the source's `playbook`, then use the hints. Read the page. Do not click reserve, buy, or pay during a check.
 3. If a login wall appears, use an existing signed-in session on that computer if it is already there. Otherwise stop, set `uncertain`, and ask the owner to sign in themselves. Never ask them to paste a password into chat.
 4. If a captcha or an anti-bot challenge appears, stop with `uncertain`. Do not try to solve it.
-5. Read the requested date. Quote the label that means free or full. Every start time inside `[start, end + buffer)` must be free, not only the first one: a 150-minute visit needs five free 30-minute cells. A booking needs one free unit. A label that means "at least one free" (○, △, "Open", 空き) is enough. A label you cannot map to free or full with the hints, or a page that shows only the first cell of a long visit, is `uncertain`.
+5. Read the requested date. Quote the label that means free or full. Every start time inside `[start, end + buffer)` must be free, not only the first one: a 150-minute visit needs five free 30-minute cells. A booking that uses one unit needs one free unit, and a label that means "at least one free" (○, △, "Open", 空き) is enough. A booking that uses several units, or names an option, needs proof of each: select each named stylist or room as the hints say, or read a count. "At least one free" does not prove two are free. If the page cannot show that, the result is `uncertain`. A label you cannot map to free or full with the hints, or a page that shows only the first cell of a long visit, is `uncertain`.
 6. Capture a screenshot reference when the computer tool gives you one, in `screenshot_ref`.
 7. Do not invent a nearby time. `alternatives` are times you actually saw.
 

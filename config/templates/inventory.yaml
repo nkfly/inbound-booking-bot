@@ -33,6 +33,17 @@ offerings:
     buffer_minutes: 0
     party_size_min: 1
     party_size_max: 4
+    # Optional. By default the whole party shares one unit. Add units_per_guest: 1 when each
+    # guest needs their own stylist, seat, or guide; party_size_max x units_per_guest must then
+    # fit in units_available.
+    # Optional. Named units a customer may ask for (a stylist for 指名, a room), with a public
+    # name in every customer language and the owner language:
+    # resource_options:
+    #   - id: staff-a
+    #     name:
+    #       en: "Public name"
+    #       ja: "表示名"
+    #       zh-TW: "顯示名稱"
     source_id: booking-page
     required_customer_fields:
       - date

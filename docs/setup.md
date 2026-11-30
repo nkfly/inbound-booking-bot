@@ -1,8 +1,14 @@
 # Setup
 
-Read `AGENT.md` first. This file is the setup procedure. Say the prompts in `templates/setup/{owner-language}.yaml`. You may split a long prompt into shorter questions. Do not skip a gate. After each gate, update `data/setup-status.yaml` and its `updated_at`.
+Read `AGENT.md` first. For a new shop, the first question (`welcome` and `confirm_owner_language`) is sent from `AGENT.md` before you open this file or clone the framework.
+
+Then go one step at a time. Each step below starts with a **Load** line, which is the same list as `read_order.setup_steps` in `framework.yaml`. When you reach a step, read its section here, its prompts in `templates/setup/{owner-language}.yaml`, and the files on its Load line. Do not read ahead. Files from earlier steps stay loaded. Open a schema in `config/schemas/` only when you need a field's exact shape. The walkthroughs in `docs/walkthroughs/` are optional examples, not part of any step.
+
+You may split a long prompt into shorter questions. Do not skip a gate. After each gate, update `data/setup-status.yaml` and its `updated_at`.
 
 ## 0. Workspace
+
+Load: this file.
 
 Clone the framework (see `AGENT.md`, **Where files live**). Create the workspace by copying all of `config/templates/` to a private directory: `business.yaml`, `inventory.yaml`, `faq.yaml`, `handoff.yaml`, and `data/` with its `setup-status.yaml`, `routines.yaml`, `audit.jsonl`, and empty folders. Set `fixture: owner` on the copy. Leave `mode: dry_run`. Save the workspace path and the checkout path in Grok Bot's memory.
 
@@ -31,15 +37,21 @@ A gate that cannot finish, such as an FAQ answer the owner does not know yet, is
 
 ## 1. Language
 
-Detect the owner's language from their first message, limited to catalog locales. Kana means `ja`. Han characters with no kana and traditional forms (請, 設定, 預約, 這) mean `zh-TW`. Latin text means `en`. Send `welcome`, then `confirm_owner_language`, in the detected language with `{language_label}` set to that catalog's `label`. If you cannot tell, send it in English. On YES, set `languages.owner`.
+Load: `templates/messages/index.yaml`, for the customer locales you can offer.
+
+The entry step in `AGENT.md` already sent `welcome` and `confirm_owner_language`. On YES, set `languages.owner`. If the owner answers in or asks for another catalog language, send `confirm_owner_language` again in that language. If they ask for a language with no catalog, say which ones exist and continue in English.
 
 Then send `ask_customer_languages`. Write `languages.customers` and `languages.customer_default` from the answer. The defaults are `en`, `ja`, and `zh-TW`, with `customer_default: en`. The owner's language does not have to be a customer language. Owner notifications always use `languages.owner`, so that locale must have a catalog.
 
 ## 2. What this is
 
+Load: nothing new.
+
 Send `explain_scope`, then `explain_phase_boundary`. Answer questions from this repo. Do not promise deposits, card holds, or gift cards. Point to `docs/roadmap.md` if they ask.
 
 ## 3. Business profile
+
+Load: `config/templates/business.yaml` (the copy is already in the workspace).
 
 Send `ask_business_identity`. Write `business.yaml`:
 
@@ -52,7 +64,9 @@ Send `ask_business_identity`. Write `business.yaml`:
 
 ## 4. X account
 
-Read `docs/x-channel.md`. Send `explain_x_permissions`, `explain_x_not_needed`, then `ask_x_connect`.
+Load: `docs/x-channel.md` (**Connect the account**, **Account settings the owner sets**, **Send modes**, and **Human handoff on X** are what this step uses). For the profile bio, read only the `x_profile_bio` line from `templates/messages/{locale}.yaml` for each customer language.
+
+Send `explain_x_permissions`, `explain_x_not_needed`, then `ask_x_connect`.
 
 Use Grok Bot's X connector. The owner signs in on X's screen. Never ask for the X password, and never put a token in a yaml file.
 
@@ -81,12 +95,17 @@ Set the gate to `done` when the account is connected, the send mode is recorded,
 
 ## 5. Inventory
 
-Read `docs/inventory.md`. Send `ask_offerings`, `ask_hours`, `ask_inventory_source`, `ask_browser_hints`, and `ask_approval_policy`.
+Load: `docs/inventory.md` and `docs/playbooks/index.md`. Read the one playbook you choose, not all of them.
+
+Send `ask_offerings`, `ask_hours`, `ask_inventory_source`, `ask_browser_hints`, and `ask_approval_policy`.
 
 Write `inventory.yaml`:
 
 - `local_store_is_source_of_truth` stays false
-- one block per bookable offering, including unit kind, `resource_id`, `units_available`, duration, buffer, party size, and the five required customer fields plus `special_requests`. One booking uses one unit. When each guest needs their own stylist, seat, or guide, set `party_size_max: 1`. Use `unit_kind: staff` for a stylist's or instructor's time
+- one block per offering with its resource pool (`resource_id`, `unit_kind`, `units_available`), duration, buffer, `party_size_min` and `party_size_max`, the five required customer fields, and `special_requests`. Use `unit_kind: staff` for stylists and instructors
+- group size: by default the whole party shares one unit (one dressing room for three friends). When each guest needs their own stylist, seat, or guide, set `units_per_guest: 1`. Then `party_size_max` × `units_per_guest` must fit in `units_available`; a salon with two stylists takes groups of up to two
+- named units: when customers may ask for a particular stylist (指名) or room, list each one in `resource_options` with a stable `id` and a public `name` in every customer language and the owner language. Write no more options than `units_available`. Ask how the source shows one named unit free, and how it shows several units free at the same time, and put both in the check hints
+- anything past these limits (a bigger group, a name not in `resource_options`, a time no unit can cover) is a handoff to the owner, so set the limits to what the bot may book on its own
 - weekly hours, grid, and closed dates. Irregular closures ("third Tuesday") are listed as dates; ask for the next three months
 - one or more sources. The default check method is `computer_use`. Also allowed: `api`, `google_calendar`, and `owner` when there is no page
 - each source's `playbook`, chosen from `docs/playbooks/index.md` by the system the page runs on; use `docs/playbooks/unknown-website.md` when none matches. The playbook can forbid browser checks or writes (SALON BOARD without Recruit authorization means `check.method: owner`), and its first-run verification with the owner comes before the first live check
@@ -98,6 +117,8 @@ Write `inventory.yaml`:
 
 ## 6. FAQ
 
+Load: `config/templates/faq.yaml`.
+
 Send `ask_faq`. Write `faq.yaml` with `unknown_policy: escalate` and these ids: `access`, `prices`, `payment`, `cancellation`, `languages`, `hours`. Add `included`, `contact`, and `no_show` when the owner has words for them.
 
 Every enabled customer language needs an answer. The owner supplies the facts, usually in their own language. You may translate. A translation copies every number, price, time, and date exactly and adds nothing. Keep the owner's original under their language key even when that language is not a customer language. Then send `confirm_translations` with `{languages}` set to the labels you translated into. Only the owner's YES or correction finishes the gate.
@@ -105,6 +126,8 @@ Every enabled customer language needs an answer. The owner supplies the facts, u
 The `payment` answer must tell the customer not to send card numbers in chat. Do not draft a price or a fee the owner did not say. If they do not know, leave the gate blocked and do not invent the sentence. Read **Cancellation fees** in `docs/safety.md` before you help with `cancellation`. A customer can always cancel; the answer may ask for notice but must not say a cancellation will be refused.
 
 ## 7. Handoff
+
+Load: `config/templates/handoff.yaml`.
 
 Send `ask_handoff`. Write `handoff.yaml`:
 
@@ -120,9 +143,13 @@ Tell the owner that commands work in their chat with you, not when a customer ty
 
 ## 8. Reminders
 
+Load: nothing new.
+
 Send `ask_reminder_offsets`. Defaults are `24h` and `2h`, grace `30m`, sweep `21:00`, `no_reply_notifies_owner: true`, and `auto_mark_no_show: false`. `AUTO-NO-SHOW` sets `auto_mark_no_show: true`. A no-reply does not cancel the booking. Pick a sweep time after the latest closing time plus the grace, or the sweep will look at today's last visits tomorrow. Write the chosen values into `business.reminders`.
 
 ## 9. Safety acknowledgement
+
+Load: `docs/safety.md`, all of it.
 
 Send `safety_summary`. Only the exact message `YES I UNDERSTAND` sets:
 
@@ -137,6 +164,8 @@ Use an ISO timestamp with the business offset, such as `2026-11-30T18:00:00+09:0
 
 ## 10. Validator
 
+Load: `docs/data-model.md`, the sections for the files the validator reports.
+
 Run, from the framework checkout:
 
 ```bash
@@ -147,9 +176,11 @@ Fix every reported line. Do not hand-edit the validator to hide an error. When i
 
 ### Rehearsal
 
-To role-play customers before go-live, copy the workspace to a sibling folder such as `<workspace>-rehearsal`, set `fixture: example` on the copy, say in its `notes_for_agent` that it is fictional, and write role-play records there with `fictional_sample: true` (audit lines get `"sample": true`). Never write role-play bookings into the owner workspace: they would take booking ids and block slots in the local preflight. Delete the rehearsal copy when the owner is done.
+Read `docs/runtime.md` before you start a rehearsal. To role-play customers before go-live, copy the workspace to a sibling folder such as `<workspace>-rehearsal`, set `fixture: example` on the copy, say in its `notes_for_agent` that it is fictional, and write role-play records there with `fictional_sample: true` (audit lines get `"sample": true`). Never write role-play bookings into the owner workspace: they would take booking ids and block slots in the local preflight. Delete the rehearsal copy when the owner is done.
 
 ## 11. Go live
+
+Load: `docs/runtime.md` (**X poll routine** and **Daily sweep**), plus **Inbound discovery** in `docs/x-channel.md`.
 
 Send `go_live_question` only when `language`, `business_profile`, `inventory`, `faq`, `handoff`, `reminders`, `safety_ack`, and `validator` are `done`, and `x_connector` is `done`. A skipped X connection cannot go live: go back to step 4 first. `x.connected` must be true. Never send it for `fixture: example` or `fixture: template`.
 

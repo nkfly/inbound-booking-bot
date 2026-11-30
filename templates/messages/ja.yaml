@@ -49,6 +49,12 @@ keys:
     この予約について店舗が連絡できるメールアドレスか電話番号を教えてください。カード番号やパスワードは送らないでください。
   ask_special_requests: |
     サイズ、動線、記念日など、店舗への連絡事項があれば書いてください。なければ NONE または「なし」と送ってください。カード情報は書かないでください。
+  ask_resource_option: |
+    {offering} は次の中から指名できます：{options}。指名がなければ NONE または「なし」と送ってください。
+  resource_option_unknown: |
+    このチャットで指名できるのは次のとおりです：{options}。この中から選ぶか、指名なしなら NONE または「なし」、店舗に確認する場合は「担当者希望」または HUMAN と送ってください。
+  party_size_over_limit: |
+    {offering} をこのチャットで予約できるのは {party_size_max} 名までです。それより多い人数は店舗に確認しますので、「担当者希望」または HUMAN と送ってください。人数を減らしてここで予約することもできます。
   checking_availability: |
     ありがとうございます。{offering} が {date} {time} に {party_size} 名で空いているか確認しています。まだ予約は成立していません。
   available: |
@@ -109,6 +115,27 @@ keys:
   booking_status: |
     記録にある予約は次のとおりです。状態は {status}、受付番号は {booking_id} です。
     {summary}
+  summary_offering: "メニュー：{offering}"
+  summary_when: "日時：{date} {start}-{end}（{timezone}）"
+  summary_party: "人数：{party_size}名"
+  summary_resource_options: "指名：{choices}"
+  summary_name: "お名前：{name}"
+  summary_contact: "連絡先：{contact}"
+  summary_requests: "ご要望：{special_requests}"
+  summary_place: "場所：{place}"
+  summary_price: "料金：{price_note}"
+  status_held_local: "内容確認のため一時的に仮押さえ中（まだ予約されていません）"
+  status_pending_customer_confirm: "お客様の YES 待ち（まだ予約されていません）"
+  status_pending_owner: "店舗の確認待ち（まだ確定していません）"
+  status_confirmed: "確定済み"
+  status_cancelled: "キャンセル済み"
+  status_completed: "ご来店済み"
+  status_no_show: "無断キャンセルとして記録済み"
+  status_failed: "予約は成立していません（店舗がお受けできませんでした）"
+  status_expired: "仮押さえの期限切れ（予約されていません）"
+  status_checking: "空き状況を確認中（まだ予約されていません）"
+  status_collecting: "予約内容をうかがっている途中（まだ予約されていません）"
+  status_human_paused: "担当者の返信待ち"
   hold_expired: |
     仮押さえの期限が切れたため、まだ予約は入っていません。同じ時間を、もう一度空き確認します。
   closed_day: |

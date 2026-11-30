@@ -12,18 +12,37 @@ minimum_locales:
   - ja
   - zh-TW
 read_order:
+  # Before the first owner question: these three files, then only `welcome` and
+  # `confirm_owner_language` from the owner's templates/setup locale file.
   setup:
     - AGENT.md
     - framework.yaml
-    - docs/setup.md
-    - docs/x-channel.md
-    - docs/inventory.md
-    - docs/playbooks/index.md
-    - docs/data-model.md
-    - docs/safety.md
     - templates/setup/index.yaml
-    - templates/messages/index.yaml
-    - config/templates/business.yaml
+  # Load when setup reaches that step in docs/setup.md, not before.
+  # Each step also reads its own section of docs/setup.md and its prompts.
+  setup_steps:
+    workspace:
+      - docs/setup.md
+    language:
+      - templates/messages/index.yaml
+    business_profile:
+      - config/templates/business.yaml
+    x_connector:
+      - docs/x-channel.md
+    inventory:
+      - docs/inventory.md
+      - docs/playbooks/index.md
+    faq:
+      - config/templates/faq.yaml
+    handoff:
+      - config/templates/handoff.yaml
+    reminders: []
+    safety_ack:
+      - docs/safety.md
+    validator:
+      - docs/data-model.md
+    go_live:
+      - docs/runtime.md
   runtime:
     - AGENT.md
     - docs/runtime.md

@@ -55,6 +55,7 @@
         "date": {"type": "string"},
         "time": {"type": "string"},
         "party_size": {"type": "integer", "minimum": 1},
+        "resource_option_ids": {"type": "array", "maxItems": 100, "items": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"}},
         "name": {"type": "string"},
         "contact": {"type": "string"},
         "special_requests": {"type": "string"}

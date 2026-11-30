@@ -10,6 +10,7 @@ Margin notes marked **Gap** point at a place where the phase 1 text failed this 
 - Lin writes to Grok Bot in 繁體中文 and reads Japanese. Customers who reach the shop on X write in English.
 - Real bookings live on a public salon portal (fictional, not Hot Pepper Beauty). It has no API. Lin enters bookings in the portal's admin screen by hand.
 - Closed Tuesdays. Open 10:00-20:00. A cut takes 60 minutes; cut and color takes 150.
+- Two stylists: Lin (林) and Mika (美香). Regulars often ask for one by name (指名).
 
 ## Setup
 
@@ -17,9 +18,11 @@ Lin types: 「請閱讀 https://github.com/nkfly/inbound-booking-bot ，並幫�
 
 ### Read and clone
 
-The agent opens `AGENT.md`, sees the zh-TW `owner_setup_sentence`, and reads `framework.yaml` `read_order.setup`: ten files, roughly 900 lines, before the first question.
+The agent opens `AGENT.md`, sees the zh-TW `owner_setup_sentence`, and reads `framework.yaml` `read_order.setup`: `AGENT.md`, `framework.yaml`, and `templates/setup/index.yaml`, under 200 lines. Lin's message has traditional forms (請, 設定) and no kana, so it opens `templates/setup/zh-TW.yaml`, reads only `welcome` and `confirm_owner_language`, and sends them.
 
-It clones the repository onto Grok Bot's computer, because the `validator` gate runs `python3 tools/validate.py`, and picks `~/inbound-booking-bot-data/komorebi-hair/` as the workspace. Both paths go into Grok Bot's memory.
+> **Gap.** `read_order.setup` used to list ten files, roughly 900 lines of setup, X channel, inventory, playbook, data model, and safety rules, before the agent could ask "which language?". Most of it was for gates an hour away. The entry path is now three files and two prompts. `read_order.setup_steps` lists what each later step loads, `docs/setup.md` opens every step with the same **Load** line, and the validator checks that nothing the old list covered was dropped and that the entry path stays short.
+
+After Lin answers, it opens `docs/setup.md` and clones the repository onto Grok Bot's computer, because the `validator` gate runs `python3 tools/validate.py`, and picks `~/inbound-booking-bot-data/komorebi-hair/` as the workspace. Both paths go into Grok Bot's memory.
 
 > **Gap.** The phase 1 text never said to clone. An agent that only browsed GitHub reached the `validator` gate with no way to pass it. It also never said how a later session or routine finds the workspace. `AGENT.md` now covers both.
 
@@ -29,9 +32,9 @@ It copies `config/templates/` and sets `fixture: owner`.
 
 ### Gate `language`
 
-Lin's message has Han characters, no kana, and traditional forms (請, 設定), so the owner language is `zh-TW`.
+The owner language was picked from Lin's first message before anything else was read.
 
-> **Gap.** Setup said to detect the owner "the same way `docs/runtime.md` detects a customer". That file is not in the setup read order, and its answer to "not sure between ja and zh" is a customer template. The owner rule is now in `docs/setup.md`. The doc lint also showed `welcome` was never sent anywhere.
+> **Gap.** Setup said to detect the owner "the same way `docs/runtime.md` detects a customer". That file is not in the setup read order, and its answer to "not sure between ja and zh" is a customer template. The owner rule is now in `AGENT.md`, where the first question is sent. The doc lint also showed `welcome` was never sent anywhere.
 
 | | |
 | --- | --- |
@@ -83,13 +86,17 @@ Because Lin chose OWNER, every X message the agent writes is a draft card in her
 
 ### Gate `inventory`
 
-`ask_offerings`: Lin lists 剪髮 60 min and 剪髮＋染髮 150 min, two stylists, one guest per stylist.
+`ask_offerings`: Lin lists 剪髮 60 min and 剪髮＋染髮 150 min, two stylists, one guest per stylist, so at most two guests at once. Customers may ask for 林 or 美香 by name. The portal lets her pick a stylist in its menu.
 
-> **Gap.** `unit_kind` had no value for a stylist, and the prompt's list ("room, seat, table, experience, rental, or guide") did not even match the schema enum. Nothing said how many units one booking uses: is a party of two at a salon two stylists, while a party of two at the kimono shop is one dressing room? Now `staff` exists, one booking uses one unit, and per-guest units are written as `party_size_max: 1`.
+Written for both offerings: `unit_kind: staff`, `resource_id: stylist`, `units_available: 2`, `units_per_guest: 1`, `party_size_max: 2`, and `resource_options` with `lin` ("Lin (owner stylist)", 「林（店長）」) and `mika` ("Mika", 「美香」), named in English for customers and in 繁體中文 for Lin.
+
+> **Gap.** `unit_kind` had no value for a stylist, and the prompt's list ("room, seat, table, experience, rental, or guide") did not even match the schema enum. Nothing said how many units one booking uses: is a party of two at a salon two stylists, while a party of two at the kimono shop is one dressing room? The first fix added `staff` and wrote per-guest units as `party_size_max: 1`, which sent every pair of friends and every 指名 to Lin. Now `units_per_guest` says each guest takes a stylist, `resource_options` lists the stylists a customer may name, and the validator counts a pair as two units and rejects one stylist booked twice at once.
 
 `ask_hours`: Tuesday closed, 10:00-20:00, 30-minute grid, year-end closure.
 
-`ask_inventory_source`: the portal page URL. `ask_browser_hints`: choose the menu first, leave the stylist as 指名なし, ◎ ○ △ mean free, × full, － and TEL not bookable on the web, never press 予約する.
+`ask_inventory_source`: the portal page URL. `ask_browser_hints`: choose the menu first; with no preference leave the stylist as 指名なし; for 指名 or for two guests pick each stylist in the menu and read that stylist's grid; ◎ ○ △ mean free, × full, － and TEL not bookable on the web; never press 予約する.
+
+> **Gap.** The 指名なし grid shows ○ when at least one stylist is free. That cannot prove two guests fit, so a check for a pair reads each stylist's grid. `docs/inventory.md` now says "at least one free" is not proof for a booking that uses several units.
 
 > **Gap.** `docs/inventory.md` said "If the offering has `units_available` greater than 1, count free units. If you cannot count, return `uncertain`." The portal shows ○ or △, never a count, so every check would have been `uncertain`. It also never said that a 150-minute visit needs all five 30-minute cells free. Both rules are fixed.
 
@@ -232,8 +239,41 @@ The thread stays `human_paused`. Lin never sent RELEASE, which is allowed.
 
 > **Gaps hit here.** "A later routine, or the next offset, checks for a reply" did not say which routine; the last reminder had nobody to judge it. The reminder routine did not check `ai_paused` (hard rule 5). Pending approval across the owner's day off is fine: a `pending_owner` booking does not expire, and the owner sees any conflict when entering it.
 
+### 6. A group of three, then two friends with 指名 (`x_70000006.yaml`, `BK-2026-0004`)
+
+| When | Who | What | Rule |
+| --- | --- | --- | --- |
+| 12-05 09:00 | Olivia | "Can three of us get haircuts on Sunday Dec 6 at 1pm? I'd like Lin for mine." | |
+| 09:00 | Agent | `ai_disclosure`, `ai_or_human`, `party_size_over_limit` (up to 2) | three guests × `units_per_guest` 1 is more than two stylists: past the configured limit, so the only path for three is the owner |
+| 09:03 | Olivia | "Just the two of us then, me with Lin and my friend with anyone." Name, email, no requests. | inside the limit: the agent books it itself |
+| 09:03 | Agent | `checking_availability` for 2 | `collected.resource_option_ids: [lin]` |
+| 09:04 | Agent | check `CHK-20261205-0001`: 林's grid ○ ○, 美香's grid ○ △; `units_needed: 2` | each stylist read separately |
+| 09:04 | Agent | `available`, `confirm_details` with `summary_resource_options` "Requested: Lin (owner stylist)" | |
+| 09:06 | Olivia | YES → re-check `CHK-20261205-0002`, `booking_pending_owner` | `handoff` source → owner |
+| 09:40 | Olivia | "Quick question, is our booking confirmed yet?" | intent 12 |
+| 09:40 | Agent | `booking_status`: "Status: waiting for the shop to confirm; not final yet." | `status_pending_owner`, never the raw `pending_owner` |
+
+Lin's approval request arrived in the owner chat in her language, with the zh-TW `summary_` lines:
+
+```text
+請核准或拒絕一項外部預約操作。
+編號：BK-2026-0004
+項目：剪髮（含洗髮吹整）
+時間：2026-12-06 13:00-14:00（Asia/Tokyo）
+人數：2 位
+指定：林（店長）
+姓名：Olivia Grant
+聯絡方式：olivia.g@example.com
+備註：NONE
+核准請回 APPROVE BK-2026-0004，拒絕請回 REJECT BK-2026-0004。目前還沒有送到外部網站。
+```
+
+The story ends with the booking waiting for her. After APPROVE she enters two cuts at 13:00 in the admin screen, one with 林 and one with 美香.
+
+> **Gaps hit here.** A group of two at a two-stylist salon went to the owner, and so did any customer who asked for a stylist by name, although both fit the shop. Booking summaries used English labels ("When:", "Party:") even in Lin's 繁體中文 notices, and `booking_status` would have shown the customer the raw `pending_owner`. Summary lines and status texts are now catalog keys in every language, and the validator rejects a stored reply that shows an internal value or an English label in another language.
+
 ## What the agent still could not do
 
-- Offer a specific stylist (指名). The portal supports it; phase 1 does not. Customers can write it in their requests.
-- Book two friends at the same time. With `party_size_max: 1`, the agent offers HUMAN.
+- Book a group larger than the stylists on duty, or a stylist not in `resource_options`. Those go to Lin with `party_size_over_limit` or `resource_option_unknown`.
+- Know who is on duty on a given day. `resource_options` lists the stylists; the portal's per-stylist grid is what says whether one is working.
 - Know whether a portal customer took the slot between APPROVE and Lin's entry. Lin sees that in her admin screen and can reply `REJECT`.

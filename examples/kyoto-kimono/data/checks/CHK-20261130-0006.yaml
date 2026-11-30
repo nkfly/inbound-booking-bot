@@ -1,0 +1,16 @@
+schema_version: 1
+id: CHK-20261130-0006
+at: "2026-11-30T16:35:30+09:00"
+source_id: shop-booking-page
+method: computer_use
+url: "https://example.com/kyo-nishiki/availability"
+offering_id: kimono-photo
+slot:
+  date: "2026-12-06"
+  start: "10:00"
+  timezone: Asia/Tokyo
+party_size: 1
+result: available
+evidence: "Fictional sample. Re-check after はい: 2026-12-06 10:00 to 11:30 still Open in every cell."
+screenshot_ref: ""
+alternatives: []

@@ -4,7 +4,7 @@ These are dry runs of the framework by an agent that started from `AGENT.md` alo
 
 | Walkthrough | Workspace | Shows |
 | --- | --- | --- |
-| [tokyo-salon.md](tokyo-salon.md) | `examples/tokyo-salon/` | Full setup for a new owner who writes 繁體中文, English-only customers, a salon portal the agent may only read, five customer threads |
+| [tokyo-salon.md](tokyo-salon.md) | `examples/tokyo-salon/` | Full setup for a new owner who writes 繁體中文, English-only customers, a salon portal the agent may only read, two named stylists, six customer threads |
 | [kyoto-kimono.md](kyoto-kimono.md) | `examples/kyoto-kimono/` | Finding an existing workspace, then five customer threads in three languages plus Korean, and a public mention that ends in STOP |
 
 Both workspaces are fictional and pass `python3 tools/validate.py`. Nothing in them was sent to anyone.
@@ -14,7 +14,11 @@ Both workspaces are fictional and pass `python3 tools/validate.py`. Nothing in t
 | Scenario | Where |
 | --- | --- |
 | FAQ question, several in one message | salon 1, kimono 2 |
-| Booking with owner approval | salon 1, 2, 5; kimono 1, 3 |
+| Booking with owner approval | salon 1, 2, 5, 6; kimono 1, 3, 5 |
+| Group that needs one unit per guest, named stylist (指名) | salon 6 |
+| Group past `party_size_max`, offered to the owner | salon 6 |
+| Booking summary with Japanese labels | kimono 5 |
+| Asking for a booking's status, answered with localized status text | salon 6, kimono 5 |
 | Closed day, unavailable with alternatives | salon 2 |
 | Unavailable with no alternatives | kimono 5 |
 | Handoff to a person, then release | salon 3, kimono 5 |
@@ -43,7 +47,7 @@ Setup:
 - New setup prompts: `ask_customer_languages`, `ask_public_replies`, and `confirm_translations`. `ask_business_identity` now asks for the description and postal code. `welcome` is now used.
 - The validator rejects the template's stand-in values in an owner workspace.
 - FAQ answers may be translated by the agent with the owner's approval; the original stays.
-- `unit_kind: staff`; one booking uses one unit.
+- `unit_kind: staff`; a party shares one unit unless the offering sets `units_per_guest`.
 - Symbol-only availability pages; every cell of a long visit must be free.
 - A `handoff` source always waits for the owner, who is told to add the booking to their own system.
 - `grok_chat` is the required owner channel.
@@ -79,9 +83,13 @@ X channel, added by the X hardening change after these dry runs and applied to b
 - A public mention only ever gets `public_reply`, which replaces the older "please DM us" template.
 - Flagged threads also set `moderation.status`; `owner_flagged_thread` says the agent did not block or report.
 
-Not changed, and still open:
+Fixed after a later end-to-end dry run, and applied to both workspaces:
 
-- The order-of-reading list in `framework.yaml` is unchanged, so setup still reads about 900 lines before the first question.
-- Summary labels ("When", "Party") are not in the message catalogs; the agent translates them.
-- `booking_status` shows the raw status word, such as `pending_owner`, to the customer.
-- Stylist preference and groups that need more than one unit go to the owner.
+- Setup reads three files (`read_order.setup`) and two prompts before the first question, instead of about 900 lines. Each later step loads its own files (`read_order.setup_steps`), and the validator keeps the two lists, `docs/setup.md`, and the old coverage in sync.
+- `{summary}` is built from `summary_` lines in every catalog, so a Japanese or 繁體中文 reader sees their own labels, never "When:" or "Party:".
+- Every booking status and conversation state a customer may hear has a `status_` text. Hard rule 10 and **Customer-facing text** in `docs/runtime.md` forbid showing internal values such as `pending_owner`, and the validator rejects a stored reply that does.
+- `units_per_guest` and `resource_options` let the bot book a group that needs one unit per guest, and a named stylist or room, inside the configured limits. `party_size_over_limit` and `resource_option_unknown` hand anything past them to the owner.
+
+Still open:
+
+- Who is on duty on a given day is not in `inventory.yaml`; the source's per-stylist view decides.

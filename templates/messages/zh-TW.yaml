@@ -48,6 +48,12 @@ keys:
     請留下店家能聯絡您的電子郵件或電話。請不要傳送卡號或密碼。
   ask_special_requests: |
     若有尺寸、無障礙或特殊場合等需求，請寫下。沒有的話請回覆 NONE 或「無」。請不要寫入付款卡資料。
+  ask_resource_option: |
+    {offering} 可以指定：{options}。不指定請回覆 NONE。
+  resource_option_unknown: |
+    這裡可以指定的只有：{options}。請從中選擇；不指定請回覆 NONE；若要請店家處理，請回覆 HUMAN。
+  party_size_over_limit: |
+    {offering} 在這段對話中最多可預約 {party_size_max} 位。人數更多時，請回覆 HUMAN，我會請店家處理。也可以減少人數在這裡預約。
   checking_availability: |
     謝謝。我正在查 {offering} 在 {date} {time}、{party_size} 位是否有空位。目前還沒有完成預約。
   available: |
@@ -108,6 +114,27 @@ keys:
   booking_status: |
     目前記錄如下。狀態：{status}。編號 {booking_id}。
     {summary}
+  summary_offering: "項目：{offering}"
+  summary_when: "時間：{date} {start}-{end}（{timezone}）"
+  summary_party: "人數：{party_size} 位"
+  summary_resource_options: "指定：{choices}"
+  summary_name: "姓名：{name}"
+  summary_contact: "聯絡方式：{contact}"
+  summary_requests: "備註：{special_requests}"
+  summary_place: "地點：{place}"
+  summary_price: "價格說明：{price_note}"
+  status_held_local: "暫時保留中，等待您核對（尚未預約）"
+  status_pending_customer_confirm: "等待您回覆 YES（尚未預約）"
+  status_pending_owner: "等待店家確認（尚未確定）"
+  status_confirmed: "已確定"
+  status_cancelled: "已取消"
+  status_completed: "已完成來店"
+  status_no_show: "已記錄為未到"
+  status_failed: "預約未成立（店家無法接受）"
+  status_expired: "保留已過期（尚未預約）"
+  status_checking: "正在確認空位（尚未預約）"
+  status_collecting: "仍在確認預約資料（尚未預約）"
+  status_human_paused: "等待工作人員回覆"
   hold_expired: |
     暫時保留已過期，所以還沒有預約成功。我會再查一次同一個時段。
   closed_day: |

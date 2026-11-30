@@ -7,17 +7,22 @@ customer:
   display_name: "Yuki"
 detected_language: ja
 preferred_language: ja
-state: collecting
+state: pending_owner
 ai_paused: false
 paused_reason: ""
 disclosure_sent: true
-active_booking_id: ""
-last_inbound_message_id: "m-c3"
+active_booking_id: "BK-2026-0003"
+last_inbound_message_id: "m-c7"
+reminder_consent: true
 collected:
   intent: booking
   offering_id: "kimono-photo"
-  date: "2026-12-05"
+  date: "2026-12-06"
+  time: "10:00"
   party_size: 1
+  name: "山田 ゆき"
+  contact: "yuki.y@example.com"
+  special_requests: "なし"
 history:
   - id: m-c1
     at: "2026-11-30T14:00:00+09:00"
@@ -67,5 +72,70 @@ history:
     role: assistant
     text: |
       その時間は空きがなく、同じ日にほかの空き時間も見当たりませんでした。別の日付か時刻を教えていただければ確認します。
-updated_at: "2026-11-30T14:43:20+09:00"
+  - id: m-c4
+    at: "2026-11-30T16:30:00+09:00"
+    role: customer
+    text: |
+      では12月6日の10時はどうですか。
+  - id: m-a5
+    at: "2026-11-30T16:30:20+09:00"
+    role: assistant
+    text: |
+      予約名（お名前）を教えてください。
+      この予約について店舗が連絡できるメールアドレスか電話番号を教えてください。カード番号やパスワードは送らないでください。
+      お名前と連絡先は、このご予約の対応にだけ使います。プライバシーポリシー: https://example.com/kyo-nishiki/privacy
+  - id: m-c5
+    at: "2026-11-30T16:32:00+09:00"
+    role: customer
+    text: |
+      山田 ゆきです。yuki.y@example.com でお願いします。要望はなしです。
+  - id: m-a6
+    at: "2026-11-30T16:32:20+09:00"
+    role: assistant
+    text: |
+      ありがとうございます。着物レンタル（散策撮影つき） が 2026-12-06 10:00 に 1 名で空いているか確認しています。まだ予約は成立していません。
+  - id: m-a7
+    at: "2026-11-30T16:33:20+09:00"
+    role: assistant
+    text: |
+      着物レンタル（散策撮影つき） は 2026-12-06 10:00（Asia/Tokyo）、1 名で空いているようです。まだ予約は成立していません。
+      次の内容で予約を依頼してよいか確認してください。よければ YES、変更があればその内容を返信してください。
+      メニュー：着物レンタル（散策撮影つき）
+      日時：2026-12-06 10:00-12:00（Asia/Tokyo）
+      人数：1名
+      お名前：山田 ゆき
+      連絡先：yuki.y@example.com
+      ご要望：なし
+      場所：この店は架空で、住所は実在しません。訪れないでください。設定上の住所は〒605-0000 京都市東山区架空町1-2-3、清水道のバス停から徒歩約8分、入り口に一段、紺の「錦」の暖簾、という物語です。
+      料金：着物レンタル（標準）は1名 5500円、散策撮影つきは1名 9900円で、どちらも店頭で支払います。
+      YES の返信と店舗の確定があるまで、予約は成立しません。確定した場合は、来店前のリマインドをこのチャットでお送りします。不要な場合はいつでも STOP と送ってください。
+  - id: m-c6
+    at: "2026-11-30T16:35:00+09:00"
+    role: customer
+    text: |
+      はい
+  - id: m-a8
+    at: "2026-11-30T16:36:00+09:00"
+    role: assistant
+    text: |
+      ありがとうございます。店舗の確認を依頼しました。店舗が承認するまで予約は確定ではありません。受付番号は BK-2026-0003 です。
+      メニュー：着物レンタル（散策撮影つき）
+      日時：2026-12-06 10:00-12:00（Asia/Tokyo）
+      人数：1名
+      お名前：山田 ゆき
+  - id: m-c7
+    at: "2026-11-30T17:10:00+09:00"
+    role: customer
+    text: |
+      予約の状況はどうなっていますか？
+  - id: m-a9
+    at: "2026-11-30T17:10:20+09:00"
+    role: assistant
+    text: |
+      記録にある予約は次のとおりです。状態は店舗の確認待ち（まだ確定していません）、受付番号は BK-2026-0003 です。
+      メニュー：着物レンタル（散策撮影つき）
+      日時：2026-12-06 10:00-12:00（Asia/Tokyo）
+      人数：1名
+      お名前：山田 ゆき
+updated_at: "2026-11-30T17:10:20+09:00"
 fictional_sample: true

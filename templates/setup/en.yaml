@@ -30,7 +30,7 @@ prompts:
   ask_x_read_test: |
     Now a read test. From your own personal X account, send a short DM such as TEST to the shop account, then tell me you sent it. I will check that I can read it and note your personal account as an owner channel. I will not reply to it. If I cannot read it, customers who write the same way would never get an answer, so we fix that before going live.
   ask_offerings: |
-    List what customers can book. For each one I need a name, what one booking uses up (a stylist or staff member's time, a room, a seat, a table, an experience, a rental, or a guide departure), how many of those can run at the same time, how many minutes it takes, any gap after it, and the minimum and maximum party size. One booking uses one of those units. If every guest needs their own staff member or seat, set the maximum party size to 1.
+    List what customers can book. For each one I need a name, what one booking uses up (a stylist or staff member's time, a room, a seat, a table, an experience, a rental, or a guide departure), how many of those can run at the same time, how many minutes it takes, any gap after it, and the minimum and maximum party size. Does the whole party share one unit, or does each guest need their own? If guests can choose a staff member or room, give the public names for each offering and tell me how to check they are free at the same time. I will book requests inside these limits myself and pass anything beyond them (a bigger group, a name not on the list) to you.
   ask_hours: |
     What days and hours can a visit start and end? Use Asia/Tokyo unless the shop really uses another zone. Name weekly closed days, extra closed dates, and whether start times fall on a 15, 30, or 60 minute grid.
   ask_inventory_source: |

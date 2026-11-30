@@ -1,22 +1,22 @@
 schema_version: 1
 fictional_sample: true
 status: ok
-updated_at: "2026-12-04T21:20:20+09:00"
+updated_at: "2026-12-05T09:50:20+09:00"
 backoff_until: ""
 backoff_step: 0
-last_poll_started_at: "2026-12-04T21:20:00+09:00"
-last_poll_finished_at: "2026-12-04T21:20:20+09:00"
-dm_watermark_event_id: "1870000000000000049"
+last_poll_started_at: "2026-12-05T09:50:00+09:00"
+last_poll_finished_at: "2026-12-05T09:50:20+09:00"
+dm_watermark_event_id: "1870000000000000058"
 mentions_since_id: ""
 lock:
   holder: ""
   acquired_at: ""
   expires_at: ""
 sends:
-  window_started_at: "2026-12-04T21:10:00+09:00"
+  window_started_at: "2026-12-05T09:40:00+09:00"
   count_15_min: 1
-  day: "2026-12-04"
-  count_day: 4
+  day: "2026-12-05"
+  count_day: 5
 recent_event_ids:
   - "1870000000000000001"
   - "1870000000000000002"
@@ -67,4 +67,13 @@ recent_event_ids:
   - "1870000000000000047"
   - "1870000000000000048"
   - "1870000000000000049"
+  - "1870000000000000050"
+  - "1870000000000000051"
+  - "1870000000000000052"
+  - "1870000000000000053"
+  - "1870000000000000054"
+  - "1870000000000000055"
+  - "1870000000000000056"
+  - "1870000000000000057"
+  - "1870000000000000058"
 note: "Fictional sample cursor. Public replies are off, so mentions are never read. No real X account was read."

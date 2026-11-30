@@ -76,24 +76,56 @@ REQUIRED_FILES = [
     "docs/playbooks/reserva.md",
     "docs/playbooks/google-calendar.md",
     "docs/playbooks/unknown-website.md",
+    "docs/walkthroughs/README.md",
+    "docs/walkthroughs/kyoto-kimono.md",
+    "docs/walkthroughs/tokyo-salon.md",
+    "templates/setup/index.yaml",
+    "templates/messages/index.yaml",
+    "config/templates/business.yaml",
+    "config/templates/inventory.yaml",
+    "config/templates/faq.yaml",
+    "config/templates/handoff.yaml",
     "examples/kyoto-kimono/README.md",
+    "examples/tokyo-salon/README.md",
     "tools/validate.py",
     "tools/yaml_subset.py",
 ]
 
+# Setup entry path: everything an agent reads before the first owner question.
 READ_SETUP = [
     "AGENT.md",
     "framework.yaml",
+    "templates/setup/index.yaml",
+]
+
+# Files loaded lazily when setup reaches each step of docs/setup.md, in order.
+READ_SETUP_STEPS = {
+    "workspace": ["docs/setup.md"],
+    "language": ["templates/messages/index.yaml"],
+    "business_profile": ["config/templates/business.yaml"],
+    "x_connector": ["docs/x-channel.md"],
+    "inventory": ["docs/inventory.md", "docs/playbooks/index.md"],
+    "faq": ["config/templates/faq.yaml"],
+    "handoff": ["config/templates/handoff.yaml"],
+    "reminders": [],
+    "safety_ack": ["docs/safety.md"],
+    "validator": ["docs/data-model.md"],
+    "go_live": ["docs/runtime.md"],
+}
+
+# Setup used to read all of these before the first question. A lazy step must still load each one.
+SETUP_MUST_LOAD = (
     "docs/setup.md",
     "docs/x-channel.md",
     "docs/inventory.md",
     "docs/playbooks/index.md",
     "docs/data-model.md",
     "docs/safety.md",
-    "templates/setup/index.yaml",
     "templates/messages/index.yaml",
     "config/templates/business.yaml",
-]
+)
+
+SETUP_ENTRY_MAX_LINES = 300
 
 READ_RUNTIME = [
     "AGENT.md",
@@ -229,6 +261,12 @@ SNAKE_RE = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$")
 BACKTICK_RE = re.compile(r"`([^`\n]+)`")
 DOC_KEY_ALLOWLIST = {"api_key", "access_token", "card_number", "user_id"}
 
+# Conversation states the bot never names to a customer. Every other booking status and
+# conversation state needs a localized status_<value> string in the message catalog.
+SILENT_STATES = {"new", "active_ai", "closed"}
+SUMMARY_LABEL_PREFIX = "summary_"
+STATUS_KEY_PREFIX = "status_"
+
 REMINDER_STATUS_FOR_ROUTINE = {
     "scheduled": {"scheduled"},
     "sent": {"sent", "replied_confirm", "replied_cancel", "no_reply"},
@@ -335,6 +373,7 @@ def check_framework() -> list[str]:
             for relative in read_order.get(group) or []:
                 if not (ROOT / relative).is_file():
                     errors.append(f"read_order {group} missing {relative}")
+        errors.extend(check_setup_steps(read_order))
     sentences = manifest.get("owner_setup_sentence")
     if not isinstance(sentences, dict):
         errors.append("framework.yaml owner_setup_sentence missing")
@@ -383,6 +422,50 @@ def check_framework() -> list[str]:
         for pattern in SECRET_RES:
             if pattern.search(body):
                 errors.append(f"{path.relative_to(ROOT)} matches secret pattern {pattern.pattern}")
+    return errors
+
+
+def check_setup_steps(read_order: dict) -> list[str]:
+    """The setup entry path stays short; every file it dropped is loaded by a later step."""
+    errors: list[str] = []
+    steps = read_order.get("setup_steps")
+    if not isinstance(steps, dict):
+        return ["framework.yaml read_order.setup_steps missing"]
+    if list(steps) != list(READ_SETUP_STEPS) or any(
+        (steps.get(name) or []) != files for name, files in READ_SETUP_STEPS.items()
+    ):
+        errors.append("framework.yaml read_order.setup_steps does not match the validator")
+    try:
+        gates = list(load_schema("setup-status.schema.json")["properties"]["gates"]["required"])
+    except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        return errors + [f"setup-status schema: {exc}"]
+    if list(steps)[1:] != gates:
+        errors.append("read_order.setup_steps must list workspace, then every setup gate in order")
+    loaded: set[str] = set(read_order.get("setup") or [])
+    for name, files in steps.items():
+        if not isinstance(files, list):
+            errors.append(f"read_order.setup_steps.{name} must be a list")
+            continue
+        for relative in files:
+            if not isinstance(relative, str) or not (ROOT / relative).is_file():
+                errors.append(f"read_order setup_steps.{name} missing {relative}")
+            loaded.add(relative)
+    for relative in SETUP_MUST_LOAD:
+        if relative not in loaded:
+            errors.append(f"setup never loads {relative}; add it to the step that needs it")
+    total = 0
+    for relative in read_order.get("setup") or []:
+        path = ROOT / relative
+        if path.is_file():
+            total += len(path.read_text(encoding="utf-8").splitlines())
+    if total > SETUP_ENTRY_MAX_LINES:
+        errors.append(f"read_order.setup is {total} lines; keep the entry path under {SETUP_ENTRY_MAX_LINES}")
+    setup_doc = ROOT / "docs" / "setup.md"
+    if setup_doc.is_file():
+        text = setup_doc.read_text(encoding="utf-8")
+        for relative in sorted({item for files in steps.values() if isinstance(files, list) for item in files}):
+            if relative != "docs/setup.md" and f"`{relative}`" not in text:
+                errors.append(f"docs/setup.md must name `{relative}` at the step that loads it")
     return errors
 
 
@@ -561,7 +644,75 @@ def check_catalogs() -> list[str]:
     for required in ("en", "ja", "zh-TW"):
         if required not in ids:
             errors.append(f"catalog is missing required locale {required}")
+    errors.extend(check_status_keys(messages["placeholders"]))
+    for locale, bucket in messages["bodies"].items():
+        for key, value in sorted(bucket.items()):
+            if key.startswith("owner_") or not isinstance(value, str):
+                continue
+            for token in internal_tokens_in(value):
+                errors.append(f"messages/{locale}: keys.{key} shows the internal value {token} to a customer")
     return errors
+
+
+def customer_statuses() -> list[str]:
+    """Booking statuses and conversation states a customer may be told about."""
+    booking = load_schema("booking.schema.json")
+    conversation = load_schema("conversation.schema.json")
+    values = list(booking["properties"]["status"]["enum"])
+    values += [item for item in conversation["properties"]["state"]["enum"] if item not in SILENT_STATES]
+    return list(dict.fromkeys(values))
+
+
+def check_status_keys(placeholders: dict) -> list[str]:
+    errors = []
+    expected = {STATUS_KEY_PREFIX + value for value in customer_statuses()}
+    found = {key for key in placeholders if key.startswith(STATUS_KEY_PREFIX)}
+    for key in sorted(expected - found):
+        errors.append(f"messages: missing customer status text {key}")
+    for key in sorted(found - expected):
+        errors.append(f"messages: {key} does not match a booking status or conversation state")
+    for key in sorted(found):
+        if placeholders[key]:
+            errors.append(f"messages: {key} must not take placeholders")
+    return errors
+
+
+_INTERNAL_RE: re.Pattern | None = None
+
+
+def internal_tokens_in(text: str) -> list[str]:
+    """Snake_case enum values from the booking and conversation schemas found in text."""
+    global _INTERNAL_RE
+    if _INTERNAL_RE is None:
+        tokens: set[str] = set()
+
+        def walk(node: object) -> None:
+            if isinstance(node, dict):
+                for key, value in node.items():
+                    if key == "enum" and isinstance(value, list):
+                        tokens.update(item for item in value if isinstance(item, str) and "_" in item)
+                    walk(value)
+            elif isinstance(node, list):
+                for item in node:
+                    walk(item)
+
+        for name in ("booking.schema.json", "conversation.schema.json", "availability-check.schema.json"):
+            walk(load_schema(name))
+        pattern = "|".join(re.escape(item) for item in sorted(tokens, key=len, reverse=True))
+        _INTERNAL_RE = re.compile(rf"(?<![A-Za-z0-9_])({pattern})(?![A-Za-z0-9_])")
+    return sorted(set(_INTERNAL_RE.findall(text)))
+
+
+def summary_labels(bucket: object) -> set[str]:
+    """The fixed text before the first placeholder of each summary_ line, such as 'When:'."""
+    labels = set()
+    if isinstance(bucket, dict):
+        for key, value in bucket.items():
+            if key.startswith(SUMMARY_LABEL_PREFIX) and isinstance(value, str):
+                label = value.split("{", 1)[0].strip()
+                if label:
+                    labels.add(label)
+    return labels
 
 
 def doc_files() -> list[Path]:
@@ -1017,7 +1168,7 @@ def cross_check_config(display, business, inventory, faq, handoff, catalog) -> l
         errors.append(f"{display}: handoff timezone must match business timezone")
     if inventory.get("local_store_is_source_of_truth") is not False:
         errors.append(f"{display}: local files are not the source of truth in phase 1")
-    errors.extend(check_offerings(display, inventory, customers, locales))
+    errors.extend(check_offerings(display, inventory, customers, locales, owner_language))
     errors.extend(check_sources(display, inventory))
     errors.extend(check_faq(display, faq, customers, locales))
     errors.extend(check_handoff(display, handoff, sorted(set(customers) | ({owner_language} if isinstance(owner_language, str) else set())), locales))
@@ -1212,13 +1363,51 @@ def valid_date(value: str) -> bool:
     return True
 
 
-def check_offerings(display: str, inventory: dict, customers: list, locales: set[str]) -> list[str]:
+def units_needed(offering: object, party_size: object) -> int:
+    """Units one booking occupies: one for the whole party, or party_size x units_per_guest."""
+    if not isinstance(offering, dict):
+        return 1
+    per_guest = offering.get("units_per_guest")
+    if isinstance(per_guest, int) and isinstance(party_size, int) and party_size > 0:
+        return per_guest * party_size
+    return 1
+
+
+def option_ids(offering: object) -> set[str]:
+    if not isinstance(offering, dict) or not isinstance(offering.get("resource_options"), list):
+        return set()
+    return {item.get("id") for item in offering["resource_options"] if isinstance(item, dict)}
+
+
+def check_option_ids(rel: str, ids: object, offering: object, party_size: object, label: str) -> list[str]:
+    if not isinstance(ids, list) or not ids or not isinstance(offering, dict):
+        return []
+    errors = []
+    known = option_ids(offering)
+    if not known:
+        return [f"{rel}: {label} names a resource option, but offering {offering.get('id')} has no resource_options"]
+    for item in ids:
+        if item not in known:
+            errors.append(f"{rel}: {label} {item} is not a resource option of offering {offering.get('id')}")
+    if len(ids) != len(set(ids)):
+        errors.append(f"{rel}: {label} repeats an option")
+    need = units_needed(offering, party_size)
+    if len(ids) > need:
+        errors.append(f"{rel}: {label} names {len(ids)} options but the booking uses {need} unit(s)")
+    return errors
+
+
+def check_offerings(display: str, inventory: dict, customers: list, locales: set[str], owner_language: object = None) -> list[str]:
     errors = []
     offerings = inventory.get("offerings")
     if not isinstance(offerings, list):
         return errors
     seen = set()
     resources: dict[str, int] = {}
+    option_names: dict[tuple[str, str], object] = {}
+    name_locales = list(customers)
+    if isinstance(owner_language, str) and owner_language not in name_locales:
+        name_locales.append(owner_language)
     for index, offering in enumerate(offerings):
         if not isinstance(offering, dict):
             continue
@@ -1250,6 +1439,28 @@ def check_offerings(display: str, inventory: dict, customers: list, locales: set
             if resource in resources and resources[resource] != units:
                 errors.append(f"{path}: resource {resource} must use the same units_available everywhere")
             resources[resource] = units
+        per_guest = offering.get("units_per_guest")
+        if isinstance(per_guest, int) and isinstance(high, int) and isinstance(units, int) and high * per_guest > units:
+            errors.append(
+                f"{path}: party_size_max {high} x units_per_guest {per_guest} needs more than units_available {units}; "
+                "lower party_size_max so the largest party can be booked"
+            )
+        options = offering.get("resource_options")
+        if isinstance(options, list):
+            ids = [item.get("id") for item in options if isinstance(item, dict)]
+            if len(ids) != len(set(ids)):
+                errors.append(f"{path}: resource_options ids must be unique")
+            if isinstance(units, int) and len(options) > units:
+                errors.append(f"{path}: {len(options)} resource_options but only {units} units_available")
+            for option_index, option in enumerate(options):
+                if not isinstance(option, dict):
+                    continue
+                option_path = f"{path}.resource_options[{option_index}]"
+                errors.extend(check_locale_map(option.get("name"), name_locales, locales, f"{option_path}.name"))
+                key = (str(resource), str(option.get("id")))
+                if key in option_names and option_names[key] != option.get("name"):
+                    errors.append(f"{option_path}: option {option.get('id')} on resource {resource} has different names in two offerings")
+                option_names.setdefault(key, option.get("name"))
     source_ids = set()
     for source in inventory.get("sources") or []:
         if isinstance(source, dict):
@@ -1561,6 +1772,7 @@ def check_booking(rel, path, booking, business, inventory, offerings, sources) -
         party = booking.get("party_size")
         if isinstance(party, int) and not (offering["party_size_min"] <= party <= offering["party_size_max"]):
             errors.append(f"{rel}: party_size is outside the offering range")
+    errors.extend(check_option_ids(rel, booking.get("resource_option_ids"), offering, booking.get("party_size"), "resource_option_ids"))
     approval_required = (business.get("safety") or {}).get("require_owner_approval_before_external_booking")
     approval = booking.get("owner_approval") if isinstance(booking.get("owner_approval"), dict) else {}
     if approval_required is True and approval.get("required") is not True:
@@ -1693,6 +1905,7 @@ def check_conversation(rel, path, conversation, business, bookings, catalog) -> 
                 errors.append(f"{rel}: only assistant messages carry an outbound_id ({item.get('id')})")
         channel = item.get("channel") or conversation.get("channel")
         if item.get("role") == "assistant":
+            errors.extend(check_customer_text(rel, item.get("id"), item.get("text"), conversation, business, catalog))
             if outbound is None:
                 assistant_without_outbound.append(item.get("id"))
             if channel == "x_public":
@@ -1711,10 +1924,32 @@ def check_conversation(rel, path, conversation, business, bookings, catalog) -> 
         known = {document.get("id") for document in bookings.values() if isinstance(document, dict)}
         if active not in known:
             errors.append(f"{rel}: active_booking_id does not match a booking file")
+    for item in conversation.get("outbox") or []:
+        if isinstance(item, dict) and isinstance(item.get("text"), str):
+            errors.extend(check_customer_text(rel, item.get("id"), item["text"], conversation, business, catalog))
     errors.extend(check_outbox(rel, conversation, set(inbound_ids), history_outbound, assistant_without_outbound))
     errors.extend(check_x_conversation_flags(rel, conversation, business, bookings))
     if business.get("fixture") == "example" and conversation.get("fictional_sample") is not True:
         errors.append(f"{rel}: example conversation must set fictional_sample true")
+    return errors
+
+
+def check_customer_text(rel: str, item_id: object, text: object, conversation: dict, business: dict, catalog: dict) -> list[str]:
+    """Customer-facing text shows localized labels and statuses, never internal enums."""
+    if not isinstance(text, str):
+        return []
+    errors = []
+    for token in internal_tokens_in(text):
+        errors.append(f"{rel}: message {item_id} shows the internal value {token} to the customer; use its status_ text")
+    locale = reply_language(conversation, business)
+    bodies = catalog.get("bodies") or {}
+    if locale != "en" and isinstance(bodies.get(locale), dict):
+        foreign = summary_labels(bodies.get("en")) - summary_labels(bodies[locale])
+        for line in text.splitlines():
+            stripped = line.strip()
+            for label in sorted(foreign):
+                if stripped.startswith(label):
+                    errors.append(f"{rel}: message {item_id} uses the English label {label!r} in a {locale} reply; use summary_ lines from {locale}")
     return errors
 
 
@@ -1861,8 +2096,16 @@ def check_availability_file(rel, path, check, offerings, sources, business, fixt
         errors.append(f"{rel}: id must match the filename")
     if not re.fullmatch(r"CHK-[0-9]{8}-[0-9]{4}", path.stem):
         errors.append(f"{rel}: filename must look like CHK-YYYYMMDD-NNNN.yaml")
-    if check.get("offering_id") not in offerings:
+    offering = offerings.get(check.get("offering_id"))
+    if offering is None:
         errors.append(f"{rel}: unknown offering")
+    else:
+        need = units_needed(offering, check.get("party_size"))
+        if "units_needed" in check and check.get("units_needed") != need:
+            errors.append(f"{rel}: units_needed must be {need} for this offering and party size")
+        if need > 1 and "units_needed" not in check:
+            errors.append(f"{rel}: a check for a party that uses {need} units must record units_needed")
+        errors.extend(check_option_ids(rel, check.get("resource_option_ids"), offering, check.get("party_size"), "resource_option_ids"))
     source = sources.get(check.get("source_id"))
     if source is None:
         errors.append(f"{rel}: unknown source")
@@ -2131,21 +2374,26 @@ def check_overlaps(display: str, bookings: dict, offerings: dict) -> list[str]:
         start_m = minutes(slot["start"])
         end_m = minutes(slot["end"]) + int(offering.get("buffer_minutes") or 0)
         stamp = datetime.strptime(slot["date"], "%Y-%m-%d").toordinal() * 24 * 60
-        groups.setdefault(offering.get("resource_id"), []).append((stamp + start_m, stamp + end_m, booking.get("id")))
+        need = units_needed(offering, booking.get("party_size"))
+        chosen = booking.get("resource_option_ids") if isinstance(booking.get("resource_option_ids"), list) else []
+        groups.setdefault(offering.get("resource_id"), []).append(
+            (stamp + start_m, stamp + end_m, str(booking.get("id")), need, tuple(chosen))
+        )
     for resource, intervals in groups.items():
         units = None
         for offering in offerings.values():
             if offering.get("resource_id") == resource:
                 units = offering.get("units_available")
                 break
-        if not isinstance(units, int):
-            continue
         intervals.sort()
-        active: list[tuple[int, str]] = []
-        for start, end, booking_id in intervals:
+        active: list[tuple[int, str, int, tuple]] = []
+        for start, end, booking_id, need, chosen in intervals:
             active = [item for item in active if item[0] > start]
-            active.append((end, booking_id))
-            if len(active) > units:
+            for other in active:
+                for option in sorted(set(other[3]) & set(chosen)):
+                    errors.append(f"{display}: resource option {option} on {resource} is double-booked ({other[1]}, {booking_id})")
+            active.append((end, booking_id, need, chosen))
+            if isinstance(units, int) and sum(item[2] for item in active) > units:
                 ids = ", ".join(item[1] for item in active)
                 errors.append(f"{display}: resource {resource} is overbooked ({ids})")
     return errors
@@ -2155,6 +2403,93 @@ def self_test() -> list[str]:
     errors = []
     errors.extend(test_parser())
     errors.extend(test_schema_and_mutations())
+    errors.extend(test_groups_labels_and_statuses())
+    return errors
+
+
+def test_groups_labels_and_statuses() -> list[str]:
+    """Group capacity, named staff, and customer-facing text rules reject a broken copy of an example."""
+    errors = []
+    salon = ROOT / "examples" / "tokyo-salon"
+    kimono = ROOT / "examples" / "kyoto-kimono"
+    for example in (salon, kimono):
+        if not example.is_dir():
+            return [f"self-test needs {example.relative_to(ROOT)}"]
+    baseline = validate_workspace(salon)
+    if baseline:
+        return ["tokyo-salon baseline failed"] + baseline
+    group = "data/bookings/BK-2026-0004.yaml"
+    second = (salon / group).read_text(encoding="utf-8").replace("BK-2026-0004", "BK-2026-0005")
+    cases = (
+        (
+            "a party that needs more units than units_available was accepted",
+            salon,
+            "units_per_guest",
+            [("inventory.yaml", "party_size_max: 2\n", "party_size_max: 3\n")],
+            {},
+        ),
+        (
+            "a resource option the offering does not list was accepted",
+            salon,
+            "is not a resource option",
+            [(group, "  - lin\n", "  - kenji\n")],
+            {},
+        ),
+        (
+            "two groups on two stylists at the same time were accepted",
+            salon,
+            "overbooked",
+            [],
+            {"data/bookings/BK-2026-0005.yaml": second},
+        ),
+        (
+            "one named stylist booked twice at the same time was accepted",
+            salon,
+            "double-booked",
+            [],
+            {"data/bookings/BK-2026-0005.yaml": second},
+        ),
+        (
+            "a group check without units_needed was accepted",
+            salon,
+            "units_needed",
+            [("data/checks/CHK-20261205-0001.yaml", "units_needed: 2\n", "")],
+            {},
+        ),
+        (
+            "a raw status shown to a customer was accepted",
+            salon,
+            "internal value pending_owner",
+            [("data/conversations/x_70000006.yaml", "Status: waiting for the shop to confirm; not final yet.", "Status: pending_owner.")],
+            {},
+        ),
+        (
+            "an English summary label in a Japanese reply was accepted",
+            kimono,
+            "English label",
+            [("data/conversations/x_88001005.yaml", "      日時：2026-12-06", "      When: 2026-12-06")],
+            {},
+        ),
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        for index, (message, example, needle, edits, files) in enumerate(cases):
+            copy_dir = Path(tmp) / f"group-{index}"
+            shutil.copytree(example, copy_dir)
+            applied = True
+            for relative, old, new in edits:
+                target = copy_dir / relative
+                body = target.read_text(encoding="utf-8")
+                if old not in body:
+                    applied = False
+                    errors.append(f"self-test could not apply mutation for: {message}")
+                    break
+                target.write_text(body.replace(old, new, 1), encoding="utf-8")
+            for relative, body in files.items():
+                (copy_dir / relative).write_text(body, encoding="utf-8")
+            if applied and not any(needle in item for item in validate_workspace(copy_dir)):
+                errors.append(message)
+    if not internal_tokens_in("Status: no_show") or internal_tokens_in("marked as a no-show"):
+        errors.append("internal status detection does not match whole snake_case values")
     return errors
 
 
