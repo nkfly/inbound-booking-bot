@@ -9,9 +9,9 @@ their account, contract, customer notices, and platform terms.
 
 | System | File | Default write posture |
 | --- | --- | --- |
-| Airリザーブ (AirRESERVE) | [airreserve.md](airreserve.md) | Owner approval, then submit |
+| Airリザーブ (AirRESERVE) | [airreserve.md](airreserve.md) | Recruit authorization and owner approval |
 | STORES 予約 | [stores-reservation.md](stores-reservation.md) | Owner approval, then submit |
-| Hot Pepper Beauty / SALON BOARD | [salon-board.md](salon-board.md) | Handoff until contract and first run are verified |
+| Hot Pepper Beauty / SALON BOARD | [salon-board.md](salon-board.md) | Handoff without Recruit authorization |
 | RESERVA | [reserva.md](reserva.md) | **No browser automation without written platform permission** |
 | Google Calendar appointment schedules | [google-calendar.md](google-calendar.md) | Owner approval, then booking page or configured calendar method |
 | Unknown booking website | [unknown-website.md](unknown-website.md) | Read-only until an owner-supervised first run |

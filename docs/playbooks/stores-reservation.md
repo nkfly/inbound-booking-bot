@@ -27,6 +27,12 @@ use another employee's account.
    a write flow. Record live availability/block labels and selectors during the
    supervised first run.
 
+Confirm that every reservation page sharing the resource uses the same
+staff/equipment constraints. STORES documents that separate pages can otherwise
+double-book. In approval mode, **承認待ち** requests do not reserve capacity by
+default and multiple requests can target one slot; never report one as held or
+confirmed.
+
 ## Create a reservation
 
 After owner approval, re-open/reload the calendar and repeat the exact check.
@@ -71,6 +77,8 @@ challenge, CAPTCHA, or security mail.
 - [Register a booking from Calendar](https://reserve-faq.stores.jp/hc/ja/articles/32732538455321)
 - [Calendar FAQ](https://reserve-faq.stores.jp/hc/ja/articles/45062611177753)
 - [Separate employee login and 2FA guidance](https://reserve-faq.stores.jp/hc/ja/articles/64024517362841)
+- [Approval-request handling](https://reserve-faq.stores.jp/hc/ja/articles/28712689940505)
+- [Double-booking causes and configuration](https://reserve-faq.stores.jp/hc/ja/articles/57030984018841)
 - [STORES common terms](https://stores.fun/legal/general-terms)
 - [STORES 予約 merchant terms](https://stores.fun/legal/reserve-terms)
 

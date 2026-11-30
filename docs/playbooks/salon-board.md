@@ -7,11 +7,12 @@ availability is synchronized from its schedule.
 ## Authorization, login, and first-run gate
 
 Public pages confirm reservation/schedule management but the detailed current
-manual and merchant agreement are account-gated. The public materials reviewed
-do not grant bot automation. Until the owner has checked their current Recruit/
-SALON BOARD contract and an owner-supervised first run has verified the current
-UI, set `book.method: handoff`. Read-only browser checks also require the
-owner's confirmation that this use is allowed.
+manual is account-gated. Recruit's published HOT PEPPER Beauty terms, which
+cover SALON BOARD, prohibit using the service by methods Recruit has not
+approved. Computer-use automation therefore requires Recruit authorization for
+this exact use; owner approval alone is not sufficient. Until that authorization
+and an owner-supervised first run exist, use `method: owner` and
+`book.method: handoff`.
 
 The owner signs in at the configured SALON BOARD login in the bot's browser and
 handles password, security challenge, and any second factor. Never store them.
@@ -27,13 +28,22 @@ Pepper customer account to impersonate a customer.
    the entire menu duration and any equipment requirement.
 3. SALON BOARD states that its schedule drives Hot Pepper Beauty's available/
    unavailable display. For a customer-facing cross-check, open only the
-   configured salon booking page, select the exact coupon/menu, staff, party,
-   and date, and read the published marker. Do not proceed into customer details.
+   configured salon booking page, choose **空席確認・予約する**, select the exact
+   coupon/menu, staff, party, and date, and read the published marker. Official
+   customer help documents **◎** as selectable; verify other live markers during
+   first use. Do not proceed into customer details.
 4. If admin and public views disagree, return `uncertain` and hand off.
 
 The current accessible names, colors, refresh control, schedule-block label,
 resource layout, and Hot Pepper symbols must be captured privately on first
 use.
+
+Do not treat a customer-side **仮予約** request as confirmed: Recruit documents
+it as pending the salon's response. **即時予約** is confirmed only when the
+browser operation completes. The completion page is the primary success
+evidence; if it is absent, check My Page **予約履歴** for **予約確定** rather than
+re-submitting. The bot must not use or create a customer's Recruit account to do
+this check.
 
 ## Create a reservation
 
@@ -63,7 +73,8 @@ Stop on stale schedule warnings, overlap/capacity warnings, customer match
 ambiguity, a Hot Pepper-origin reservation with restricted fields, payment,
 maintenance, challenge, or mismatch from the first-run record. Make no second
 submit. Use one tab and human-paced navigation; do not enumerate salons,
-coupons, staff, or dates. Escalate to the owner or SALON BOARD's help desk.
+coupons, staff, or dates. An expired admin session also requires owner re-login.
+Escalate to the owner or SALON BOARD's help desk.
 
 ## Sources checked
 
@@ -72,8 +83,13 @@ coupons, staff, or dates. Escalate to the owner or SALON BOARD's help desk.
 - [SALON BOARD FAQ](https://salonboard.com/faq/)
 - [Recruit service description](https://www.recruit.co.jp/service/beauty/s01/)
 - [SALON BOARD login](https://salonboard.com/login/)
+- [HOT PEPPER Beauty public booking flow](https://recruit-help.jp/hpb/s/article/000003372)
+- [Immediate versus provisional reservations](https://recruit-help.jp/hpb/s/article/000003351)
+- [How to verify booking completion](https://recruit-help.jp/hpb/s/article/000003386)
+- [HOT PEPPER Beauty / SALON BOARD merchant terms](https://cdn.p.recruit.co.jp/terms/hpb-t-1009/index.html)
 
 These official public sources verify the product capabilities and
-synchronization, but not the complete current click path. All admin selectors,
-write steps, authentication behavior, warnings, and confirmation evidence are
-therefore explicitly first-run verification items.
+synchronization, customer-side state labels, and authorization restriction, but
+not the complete current admin click path. All admin selectors, write steps,
+authentication behavior, warnings, and confirmation presentation are therefore
+explicitly first-run verification items.

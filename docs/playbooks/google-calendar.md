@@ -14,6 +14,11 @@ security keys, and two-step verification. Never ask for backup codes or store
 session material. Verify the Google account, target calendar, appointment
 schedule, and timezone before any owner-side action.
 
+Google documents that it may reject sign-in from browsers controlled through
+software automation. If that message appears, do not change user agents,
+disable protections, or repeatedly retry; use the connected calendar method or
+hand the session to the owner.
+
 ## Check availability on a booking page
 
 1. Open the exact configured booking-page URL. Google says booking pages are
@@ -75,6 +80,7 @@ warning, or account challenge requires owner handoff.
 - [How appointment schedules work](https://support.google.com/calendar/answer/11608416)
 - [Cancel booked appointments](https://support.google.com/calendar/answer/10737245)
 - [Google two-step verification](https://support.google.com/accounts/answer/185839)
+- [Sign in with a supported browser](https://support.google.com/accounts/answer/7675428)
 - [Google Terms of Service](https://policies.google.com/terms)
 
 Public visibility, busy-time behavior, schedule controls, minimum notice,

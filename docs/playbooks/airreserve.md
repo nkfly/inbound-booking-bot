@@ -64,12 +64,13 @@ ambiguous, search once and hand off; do not submit again.
 
 ## Politeness, terms, and failure handling
 
-No public source reviewed for this playbook expressly grants unattended browser
-automation. The owner must review the current Airリザーブ/AirID agreement and
-obtain permission where required. Use human-paced, single-slot actions under
-the shared rate rules. CAPTCHA, repeated login, fixed-IP rejection, maintenance,
-an unexpected store, notification/payment settings, or an overbooking prompt
-requires owner handoff.
+Airリザーブ's published terms prohibit using the service by methods Recruit has
+not approved. Computer-use automation therefore requires Recruit authorization
+for this exact use; owner approval alone is not sufficient. Without it, use
+`method: owner` and `book.method: handoff`. With authorization, obey its limits
+and use human-paced, single-slot actions under the shared rate rules. CAPTCHA,
+repeated login, fixed-IP rejection, maintenance, an unexpected store,
+notification/payment settings, or an overbooking prompt requires owner handoff.
 
 ## Sources checked
 
@@ -79,6 +80,7 @@ requires owner handoff.
 - [Register a reservation — 自由受付タイプ](https://faq.airreserve.net/hc/ja/articles/202744735)
 - [Register a reservation — 事前設定タイプ](https://faq.airreserve.net/hc/ja/articles/202744745)
 - [Create a reservation frame — 事前設定タイプ](https://faq.airreserve.net/hc/ja/articles/202146859)
+- [Airリザーブ terms](https://cdn.p.recruit.co.jp/terms/rsv-t-1003/index.html)
 
 The documented navigation and warnings above are source-grounded. Account
 colors/selectors, public-page labels, custom fields, notification behavior, and
