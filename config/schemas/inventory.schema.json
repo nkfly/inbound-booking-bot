@@ -52,7 +52,7 @@
           },
           "unit_kind": {
             "type": "string",
-            "enum": ["slot", "room", "seat", "table", "experience", "rental", "guide"]
+            "enum": ["slot", "room", "seat", "table", "experience", "rental", "guide", "staff"]
           },
           "resource_id": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
           "units_available": {"type": "integer", "minimum": 1, "maximum": 100},

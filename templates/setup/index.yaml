@@ -14,6 +14,8 @@ required_keys:
     placeholders: []
   - id: confirm_owner_language
     placeholders: [language_label]
+  - id: ask_customer_languages
+    placeholders: []
   - id: explain_scope
     placeholders: []
   - id: explain_phase_boundary
@@ -25,6 +27,8 @@ required_keys:
   - id: explain_x_not_needed
     placeholders: []
   - id: ask_x_connect
+    placeholders: []
+  - id: ask_public_replies
     placeholders: []
   - id: ask_offerings
     placeholders: []
@@ -38,6 +42,8 @@ required_keys:
     placeholders: []
   - id: ask_faq
     placeholders: []
+  - id: confirm_translations
+    placeholders: [languages]
   - id: ask_handoff
     placeholders: []
   - id: ask_reminder_offsets

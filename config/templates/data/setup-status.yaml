@@ -1,0 +1,13 @@
+schema_version: 1
+updated_at: "2026-01-01T00:00:00+09:00"
+gates:
+  language: not_started
+  business_profile: not_started
+  x_connector: not_started
+  inventory: not_started
+  faq: not_started
+  handoff: not_started
+  reminders: not_started
+  safety_ack: not_started
+  validator: not_started
+  go_live: not_started

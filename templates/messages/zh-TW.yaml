@@ -51,6 +51,8 @@ keys:
     {offering} 在 {date} {time}（{timezone}）、{party_size} 位看起來有空位。目前還沒有完成預約。
   unavailable: |
     那個時段沒有空位。較接近的可選時間：{alternatives}。若都不適合，請給我另一個日期。
+  unavailable_no_alternatives: |
+    那個時段沒有空位，當天我也沒有看到其他空檔。請告訴我其他日期或時間，我再幫您查。
   availability_uncertain: |
     我無法可靠地讀取空位，因此沒有幫您預約。我會請店主確認。您也可以回覆「請真人回覆」或 HUMAN 並等候。
   confirm_details: |
@@ -68,6 +70,8 @@ keys:
     若要取消，請回覆 CANCEL {booking_id}。
   booking_failed: |
     我無法在店家的預約頁面完成這筆預約，因此尚未確定。已通知店主。編號：{booking_id}。
+  booking_rejected: |
+    店家無法接受這筆預約，因此預約沒有成立。編號：{booking_id}。若要查其他日期或時間請告訴我，或回覆「請真人回覆」或 HUMAN。
   slot_taken: |
     在最後確認前，這個時段已被訂走，所以我沒有建立預約。其他可選時間：{alternatives}。
   handoff_ack: |
@@ -95,6 +99,8 @@ keys:
     謝謝您確認會前來。我們期待見到您。編號 {booking_id}。
   thanks_on_site: |
     謝謝您告知已抵達。我會轉告店家。編號 {booking_id}。
+  relayed_to_owner: |
+    謝謝，我已轉告店主。我無法自行更改預約內容。
   booking_status: |
     目前記錄如下。狀態：{status}。編號 {booking_id}。
     {summary}
@@ -111,6 +117,17 @@ keys:
     語言：{language}
     摘要：{summary}
     這串對話的 AI 回覆已暫停。若要交還給 AI，請在店主的對話裡傳送 RELEASE {conversation_id}。
+  owner_flagged_thread: |
+    我已停止回覆一串對話，也沒有回答它的最後一則訊息。
+    對話：{conversation_id}
+    客人：{handle}
+    原因：{reason}
+    之後不會再傳任何訊息到這串對話。若要讓 AI 恢復回覆，請傳送 RELEASE {conversation_id}。
+  owner_relay: |
+    有客人傳來您應該看到的內容。這串對話的 AI 回覆會繼續。
+    對話：{conversation_id}
+    客人：{handle}
+    {summary}
   owner_approval_request: |
     請核准或拒絕一項外部預約操作。
     編號：{booking_id}
@@ -118,6 +135,9 @@ keys:
     核准請回 APPROVE {booking_id}，拒絕請回 REJECT {booking_id}。目前還沒有送到外部網站。
   owner_booking_confirmed: |
     已把預約 {booking_id} 記錄為確定。
+    {summary}
+  owner_add_to_your_system: |
+    我無法寫入這個預約來源。請現在把 {booking_id} 登記到您自己的預約系統，以免其他人訂走同一時段。我沒有操作任何外部網站。
     {summary}
   owner_customer_cancelled: |
     客人取消了 {booking_id}。
@@ -127,6 +147,9 @@ keys:
     {summary}
   owner_no_show: |
     已把 {booking_id} 記為未到。沒有收取任何費用。
+    {summary}
+  owner_arrival_unmarked: |
+    {booking_id} 的來訪時間和寬限時間都已過，但沒有標記到店。請回覆 ARRIVED {booking_id} 或 NO-SHOW {booking_id}。我還沒有通知客人任何事。
     {summary}
   owner_availability_uncertain: |
     空位查詢結果不明，所以沒有建立預約。請直接查看預約來源。
@@ -138,5 +161,5 @@ keys:
     客人表示已經抵達。尚未標記為已到。若要標記，請傳送 ARRIVED {booking_id}。
     {summary}
   owner_release_needed: |
-    客人取消了 {booking_id}。外部預約網站尚未變更。若網站上有這筆預約，請由您釋放。
+    客人取消了 {booking_id}。外部預約網站尚未變更。若網站上還有這筆預約，請由您刪除，然後回覆 RELEASE {booking_id}。若允許我在該網站代為取消，請改回覆 APPROVE {booking_id}。
     {summary}

@@ -51,6 +51,8 @@ keys:
     {offering} looks available on {date} at {time} ({timezone}) for {party_size}. Nothing is booked yet.
   unavailable: |
     That time is not available. The closest options I can see: {alternatives}. Tell me another date if none of these work.
+  unavailable_no_alternatives: |
+    That time is not available, and I did not see another free time that day. Tell me another date or time and I will check.
   availability_uncertain: |
     I could not read availability reliably, so I have not booked anything. I will ask the owner to check. You can also reply HUMAN and wait.
   confirm_details: |
@@ -68,6 +70,8 @@ keys:
     To cancel, reply CANCEL {booking_id}.
   booking_failed: |
     I could not complete this on the shop's booking page, so it is not confirmed. The owner has been told. Reference: {booking_id}.
+  booking_rejected: |
+    The shop could not accept this reservation, so it is not booked. Reference: {booking_id}. Tell me another date or time if you want me to check again, or reply HUMAN.
   slot_taken: |
     That time was just taken, so I did not book it. Other options: {alternatives}.
   handoff_ack: |
@@ -95,6 +99,8 @@ keys:
     Thank you for confirming. We look forward to seeing you. Reference {booking_id}.
   thanks_on_site: |
     Thank you for saying you have arrived. I will tell the owner. Reference {booking_id}.
+  relayed_to_owner: |
+    Thank you. I have passed this to the owner. I cannot change the reservation myself.
   booking_status: |
     Here is what I have on file. Status: {status}. Reference {booking_id}.
     {summary}
@@ -111,6 +117,17 @@ keys:
     Language: {language}
     Summary: {summary}
     AI replies are paused on that thread. To hand it back, send RELEASE {conversation_id} from the owner chat.
+  owner_flagged_thread: |
+    I stopped replying on a thread and did not answer its last message.
+    Conversation: {conversation_id}
+    Customer: {handle}
+    Reason: {reason}
+    Nothing more will be sent there. To let the AI reply again, send RELEASE {conversation_id}.
+  owner_relay: |
+    A customer sent something you should see. AI replies continue on that thread.
+    Conversation: {conversation_id}
+    Customer: {handle}
+    {summary}
   owner_approval_request: |
     Please approve or reject an external booking action.
     Reference: {booking_id}
@@ -118,6 +135,9 @@ keys:
     Reply APPROVE {booking_id} or REJECT {booking_id}. Nothing has been submitted on the external site yet.
   owner_booking_confirmed: |
     Reservation {booking_id} is recorded as confirmed.
+    {summary}
+  owner_add_to_your_system: |
+    I cannot write to this booking source. Please enter {booking_id} in your own booking system now so nobody else takes that time. I did not touch any external site.
     {summary}
   owner_customer_cancelled: |
     The customer cancelled {booking_id}.
@@ -127,6 +147,9 @@ keys:
     {summary}
   owner_no_show: |
     Marked no-show for {booking_id}. No payment was taken.
+    {summary}
+  owner_arrival_unmarked: |
+    The visit for {booking_id} ended and the grace period passed, but arrival was not marked. Reply ARRIVED {booking_id} or NO-SHOW {booking_id}. I have not told the customer anything.
     {summary}
   owner_availability_uncertain: |
     The availability check was uncertain, so nothing was booked. Please check the source yourself.
@@ -138,5 +161,5 @@ keys:
     The customer says they have arrived. Arrival is not marked yet. Send ARRIVED {booking_id} if you want it marked arrived.
     {summary}
   owner_release_needed: |
-    The customer cancelled {booking_id}. The external booking site was not changed. Please release it there if a reservation exists.
+    The customer cancelled {booking_id}. The external booking site was not changed. If it lists this reservation, remove it there and reply RELEASE {booking_id}. If I am allowed to cancel on that site for you, reply APPROVE {booking_id} instead.
     {summary}

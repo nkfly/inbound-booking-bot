@@ -15,7 +15,7 @@
         "additionalProperties": false,
         "required": ["type", "target"],
         "properties": {
-          "type": {"type": "string", "enum": ["x_dm", "email", "phone"]},
+          "type": {"type": "string", "enum": ["grok_chat", "x_dm", "email", "phone"]},
           "target": {"type": "string", "minLength": 1},
           "note": {"type": "string"}
         }
