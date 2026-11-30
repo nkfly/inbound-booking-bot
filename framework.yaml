@@ -18,6 +18,7 @@ read_order:
     - docs/setup.md
     - docs/x-channel.md
     - docs/inventory.md
+    - docs/playbooks/index.md
     - docs/data-model.md
     - docs/safety.md
     - templates/setup/index.yaml
@@ -27,6 +28,7 @@ read_order:
     - AGENT.md
     - docs/runtime.md
     - docs/inventory.md
+    - docs/playbooks/index.md
     - docs/data-model.md
     - docs/safety.md
     - docs/x-channel.md

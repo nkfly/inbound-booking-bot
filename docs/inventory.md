@@ -6,6 +6,13 @@ An offering is one bookable product. Its `resource_id` is the physical or staff 
 
 One booking uses one unit for `[start, end + buffer)`, whatever the party size. A party of three in one dressing room is one unit. When every guest needs their own unit (one stylist per person), the offering has `party_size_max: 1`, and a group is handed to the owner.
 
+Every source has a repository-relative `playbook` under `docs/playbooks/`. Read
+the [playbook index](playbooks/index.md), then that source's playbook before its
+first check or write in a session. The playbook adds system-specific navigation,
+terms cautions, race checks, and first-run verification; the source's URLs and
+hints still identify the owner's actual page. If the configured site and
+playbook do not match, return `uncertain` and ask the owner to fix the source.
+
 ## Local preflight
 
 Do this before any browser or API call.
@@ -27,7 +34,7 @@ Write `data/checks/CHK-YYYYMMDD-NNNN.yaml` before you tell the customer the resu
 Default method: `computer_use`.
 
 1. Open `check.url` only. Do not follow a link to a different site than the owner configured.
-2. Use the hints. Read the page. Do not click reserve, buy, or pay during a check.
+2. Read the source's `playbook`, then use the hints. Read the page. Do not click reserve, buy, or pay during a check.
 3. If a login wall appears, use an existing signed-in session on that computer if it is already there. Otherwise stop, set `uncertain`, and ask the owner to sign in themselves. Never ask them to paste a password into chat.
 4. If a captcha or an anti-bot challenge appears, stop with `uncertain`. Do not try to solve it.
 5. Read the requested date. Quote the label that means free or full. Every start time inside `[start, end + buffer)` must be free, not only the first one: a 150-minute visit needs five free 30-minute cells. A booking needs one free unit. A label that means "at least one free" (○, △, "Open", 空き) is enough. A label you cannot map to free or full with the hints, or a page that shows only the first cell of a long visit, is `uncertain`.

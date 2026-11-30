@@ -68,6 +68,7 @@ sources:
   - id: salon-portal
     name: "Public salon portal page (fictional)"
     enabled: true
+    playbook: docs/playbooks/unknown-website.md
     notes: "Fictional stand-in for a third-party salon portal. The page is in Japanese. The agent reads it and never books on it."
     check:
       method: computer_use

@@ -8,7 +8,7 @@ Margin notes marked **Gap** point at a place where the phase 1 text failed this 
 
 - 林 (Lin) runs **Komorebi Hair Ebisu**, a two-chair salon in Ebisu, Tokyo, as a sole proprietor.
 - Lin writes to Grok Bot in 繁體中文 and reads Japanese. Customers who reach the shop on X write in English.
-- Real bookings live on a public salon portal (Hot Pepper Beauty-style). It has no API. Lin enters bookings in the portal's admin screen by hand.
+- Real bookings live on a public salon portal (fictional, not Hot Pepper Beauty). It has no API. Lin enters bookings in the portal's admin screen by hand.
 - Closed Tuesdays. Open 10:00-20:00. A cut takes 60 minutes; cut and color takes 150.
 
 ## Setup
@@ -74,6 +74,8 @@ Written: `languages.owner: zh-TW`, `customers: [en]`, `customer_default: en`.
 > **Gap.** `docs/inventory.md` said "If the offering has `units_available` greater than 1, count free units. If you cannot count, return `uncertain`." The portal shows ○ or △, never a count, so every check would have been `uncertain`. It also never said that a 150-minute visit needs all five 30-minute cells free. Both rules are fixed.
 
 Lin says the portal is for customers; the agent must never submit it, and she types bookings into the admin screen herself. That is `check.method: computer_use` with `book.method: handoff`.
+
+The playbook comes from `docs/playbooks/index.md`. Lin confirms the portal is not Hot Pepper Beauty: for SALON BOARD, `docs/playbooks/salon-board.md` forbids browser checks without Recruit's authorization, and the source would have been `check.method: owner`, with Lin answering every availability question herself. This fictional portal gets `docs/playbooks/unknown-website.md`, so checks are read-only. Before the first live check, Lin supervises one run in which the agent reads a time she knows is free and one she knows is full.
 
 `ask_approval_policy`: Lin says KEEP.
 

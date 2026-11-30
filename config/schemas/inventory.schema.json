@@ -108,11 +108,15 @@
     "source": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name", "enabled", "check", "book"],
+      "required": ["id", "name", "enabled", "playbook", "check", "book"],
       "properties": {
         "id": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
         "name": {"type": "string", "minLength": 1},
         "enabled": {"type": "boolean"},
+        "playbook": {
+          "type": "string",
+          "pattern": "^docs/playbooks/[a-z0-9]+(?:-[a-z0-9]+)*\\.md$"
+        },
         "notes": {"type": "string"},
         "check": {"$ref": "#/$defs/check"},
         "book": {"$ref": "#/$defs/book"}

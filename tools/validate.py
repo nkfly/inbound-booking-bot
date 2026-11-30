@@ -68,6 +68,13 @@ REQUIRED_FILES = [
     "docs/safety.md",
     "docs/x-channel.md",
     "docs/roadmap.md",
+    "docs/playbooks/index.md",
+    "docs/playbooks/airreserve.md",
+    "docs/playbooks/stores-reservation.md",
+    "docs/playbooks/salon-board.md",
+    "docs/playbooks/reserva.md",
+    "docs/playbooks/google-calendar.md",
+    "docs/playbooks/unknown-website.md",
     "examples/kyoto-kimono/README.md",
     "tools/validate.py",
     "tools/yaml_subset.py",
@@ -79,6 +86,7 @@ READ_SETUP = [
     "docs/setup.md",
     "docs/x-channel.md",
     "docs/inventory.md",
+    "docs/playbooks/index.md",
     "docs/data-model.md",
     "docs/safety.md",
     "templates/setup/index.yaml",
@@ -90,6 +98,7 @@ READ_RUNTIME = [
     "AGENT.md",
     "docs/runtime.md",
     "docs/inventory.md",
+    "docs/playbooks/index.md",
     "docs/data-model.md",
     "docs/safety.md",
     "docs/x-channel.md",
@@ -1136,6 +1145,17 @@ def check_sources(display: str, inventory: dict) -> list[str]:
         seen.add(source_id)
         if source.get("enabled") is True:
             enabled += 1
+        playbook = source.get("playbook")
+        if isinstance(playbook, str):
+            playbook_root = (ROOT / "docs" / "playbooks").resolve()
+            playbook_path = (ROOT / playbook).resolve()
+            try:
+                playbook_path.relative_to(playbook_root)
+            except ValueError:
+                errors.append(f"{path}.playbook: must stay under docs/playbooks")
+            else:
+                if not playbook_path.is_file():
+                    errors.append(f"{path}.playbook: file does not exist: {playbook}")
         check = source.get("check") if isinstance(source.get("check"), dict) else {}
         book = source.get("book") if isinstance(source.get("book"), dict) else {}
         errors.extend(check_method_block(path, "check", check, source_side=True))
@@ -1807,6 +1827,20 @@ def test_schema_and_mutations() -> list[str]:
         leaked_errors = validate_workspace(leaked)
         if not any("credential" in item for item in leaked_errors):
             errors.append("embedded api_key query was accepted")
+        missing_playbook = Path(tmp) / "missing-playbook"
+        shutil.copytree(example, missing_playbook)
+        inventory = missing_playbook / "inventory.yaml"
+        inventory.write_text(
+            inventory.read_text(encoding="utf-8").replace(
+                "docs/playbooks/unknown-website.md",
+                "docs/playbooks/not-a-real-playbook.md",
+                1,
+            ),
+            encoding="utf-8",
+        )
+        playbook_errors = validate_workspace(missing_playbook)
+        if not any("playbook: file does not exist" in item for item in playbook_errors):
+            errors.append("missing inventory playbook was accepted")
         quiet = Path(tmp) / "quiet"
         shutil.copytree(example, quiet)
         conversation = quiet / "data" / "conversations" / "x_88001001.yaml"

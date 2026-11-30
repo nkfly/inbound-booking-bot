@@ -68,6 +68,7 @@ sources:
   - id: shop-booking-page
     name: "Sample public reservation page"
     enabled: true
+    playbook: docs/playbooks/unknown-website.md
     notes: "Fictional page on example.com. Never submit it."
     check:
       method: computer_use
@@ -88,6 +89,7 @@ sources:
   - id: owner-calendar
     name: "Optional Google Calendar"
     enabled: false
+    playbook: docs/playbooks/google-calendar.md
     notes: "Disabled sample of the calendar shape. Do not create events while this is off."
     check:
       method: google_calendar
