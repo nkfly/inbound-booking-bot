@@ -1,0 +1,53 @@
+schema_version: 1
+channels:
+  - type: grok_chat
+    target: "owner chat"
+    note: "The owner's chat with Grok Bot, in 繁體中文. Notifications and commands."
+  - type: email
+    target: "komorebi.owner@example.com"
+    note: "Fictional. Copy of handoff notices only if a mail connector can send."
+hours:
+  timezone: Asia/Tokyo
+  inside_hours_wait_minutes: 20
+  closed_dates:
+    - "2026-12-31"
+    - "2027-01-01"
+    - "2027-01-02"
+    - "2027-01-03"
+  outside_hours_expectation:
+    en: "The owner replies during the next salon hours, 10:00-20:00 Japan time, closed Tuesday."
+    zh-TW: "店主會在下一段營業時間回覆（日本時間 10:00-20:00，週二公休）。"
+  weekly:
+    mon:
+      - "10:00-20:00"
+    tue: []
+    wed:
+      - "10:00-20:00"
+    thu:
+      - "10:00-20:00"
+    fri:
+      - "10:00-20:00"
+    sat:
+      - "10:00-20:00"
+    sun:
+      - "10:00-20:00"
+pause_ai: true
+owner_commands:
+  approve:
+    - "APPROVE"
+    - "核准"
+  reject:
+    - "REJECT"
+    - "拒絕"
+  release:
+    - "RELEASE"
+    - "交還"
+  arrived:
+    - "ARRIVED"
+    - "已到"
+  no_show:
+    - "NO-SHOW"
+    - "未到"
+  pause:
+    - "PAUSE"
+    - "暫停"

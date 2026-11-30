@@ -1,0 +1,47 @@
+schema_version: 1
+id: BK-2026-0003
+status: no_show
+created_at: "2026-12-01T09:31:30+09:00"
+updated_at: "2026-12-04T21:10:30+09:00"
+channel: x_dm
+conversation_id: "x:70000005"
+customer_handle: "@noah_demo"
+customer_language: en
+offering_id: cut
+source_id: salon-portal
+party_size: 1
+customer_name: "Noah Kim"
+contact: "noah.k@example.com"
+special_requests: "NONE"
+slot:
+  date: "2026-12-04"
+  start: "11:00"
+  end: "12:00"
+  timezone: Asia/Tokyo
+hold:
+  expires_at: "2026-12-01T09:51:30+09:00"
+external_reservation:
+  status: not_submitted
+  release_status: not_needed
+  reference: ""
+  url: ""
+  notes: "Fictional. book.method handoff: the owner entered it in the salon admin screen after APPROVE."
+owner_approval:
+  required: true
+  status: approved
+  at: "2026-12-02T10:05:00+09:00"
+arrival:
+  status: no_show
+  marked_by: owner
+  at: "2026-12-04T21:10:00+09:00"
+reminders:
+  - id: BK-2026-0003-24h
+    offset_before: 24h
+    status: no_reply
+    routine_id: BK-2026-0003-24h
+  - id: BK-2026-0003-2h
+    offset_before: 2h
+    status: sent
+    routine_id: BK-2026-0003-2h
+fictional_sample: true
+notes: "Walkthrough scenario 5: approval after a day off, no reply to a reminder, owner-confirmed no-show."

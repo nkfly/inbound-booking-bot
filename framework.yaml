@@ -37,5 +37,6 @@ paths:
   setup_prompts: templates/setup
   config_templates: config/templates
   example: examples/kyoto-kimono
+  walkthroughs: docs/walkthroughs
   validator: tools/validate.py
   roadmap: docs/roadmap.md

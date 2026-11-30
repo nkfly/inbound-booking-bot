@@ -1,0 +1,16 @@
+schema_version: 1
+id: CHK-20261130-0004
+at: "2026-11-30T18:08:00+09:00"
+source_id: salon-portal
+method: computer_use
+url: "https://example.com/komorebi-hair/coupon-and-booking"
+offering_id: cut-color
+slot:
+  date: "2026-12-05"
+  start: "10:00"
+  timezone: Asia/Tokyo
+party_size: 1
+result: available
+evidence: "Fictional sample. Menu カット＋カラー. 12/5 (土) 10:00 ○, 10:30 ○, 11:00 ○, 11:30 △, 12:00 ○."
+screenshot_ref: ""
+alternatives: []

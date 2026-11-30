@@ -1,0 +1,86 @@
+schema_version: 1
+local_store_is_source_of_truth: false
+hold_minutes: 20
+hours:
+  timezone: Asia/Tokyo
+  slot_grid_minutes: 30
+  closed_dates:
+    - "2026-12-31"
+    - "2027-01-01"
+    - "2027-01-02"
+    - "2027-01-03"
+  weekly:
+    mon:
+      - "10:00-20:00"
+    tue: []
+    wed:
+      - "10:00-20:00"
+    thu:
+      - "10:00-20:00"
+    fri:
+      - "10:00-20:00"
+    sat:
+      - "10:00-20:00"
+    sun:
+      - "10:00-20:00"
+offerings:
+  - id: cut
+    name:
+      en: "Haircut (with shampoo and blow-dry)"
+      zh-TW: "剪髮（含洗髮吹整）"
+    unit_kind: staff
+    resource_id: stylist
+    units_available: 2
+    duration_minutes: 60
+    buffer_minutes: 0
+    party_size_min: 1
+    party_size_max: 1
+    source_id: salon-portal
+    required_customer_fields:
+      - date
+      - time
+      - party_size
+      - name
+      - contact
+    optional_customer_fields:
+      - special_requests
+  - id: cut-color
+    name:
+      en: "Cut and color"
+      zh-TW: "剪髮＋染髮"
+    unit_kind: staff
+    resource_id: stylist
+    units_available: 2
+    duration_minutes: 150
+    buffer_minutes: 0
+    party_size_min: 1
+    party_size_max: 1
+    source_id: salon-portal
+    required_customer_fields:
+      - date
+      - time
+      - party_size
+      - name
+      - contact
+    optional_customer_fields:
+      - special_requests
+sources:
+  - id: salon-portal
+    name: "Public salon portal page (fictional)"
+    enabled: true
+    notes: "Fictional stand-in for a third-party salon portal. The page is in Japanese. The agent reads it and never books on it."
+    check:
+      method: computer_use
+      url: "https://example.com/komorebi-hair/coupon-and-booking"
+      hints:
+        - "Choose the menu first: カット for cut, カット＋カラー for cut-color. The time grid appears only after a menu is chosen."
+        - "Leave the stylist as 指名なし (no preference). Do not pick a stylist."
+        - "Each 30-minute cell shows ◎ or ○ or △ for free, × for full, and － or TEL for not bookable on the web. Treat － and TEL as uncertain, not free."
+        - "A visit is free only if every cell it covers is free: 2 cells for cut, 5 cells for cut-color."
+        - "Do not click 予約する, 次へ, or any login button during a check."
+        - "If a captcha or a 混雑 (busy) page appears, stop and return uncertain."
+    book:
+      method: handoff
+      on_failure: handoff
+      hints:
+        - "The portal is for customers booking themselves. Never submit it. The owner enters the booking in the salon admin screen after APPROVE."
