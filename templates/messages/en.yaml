@@ -81,7 +81,8 @@ keys:
   handoff_wait_outside: |
     The shop is not in its human-reply hours right now. {expectation}
   reminder: |
-    Reminder from the shop, sent by AI. {offering} on {date} at {time} ({timezone}). Reference {booking_id}. Place: {place}.
+    Reminder from the shop, sent by AI. {offering} on {date} at {time} ({timezone}). Reference {booking_id}.
+    Place: {place}
     Reply YES if you are coming, or CANCEL {booking_id} if you need to cancel.
   cancel_received: |
     Cancellation received for {booking_id}. The shop has been notified. If a booking site still lists it, the owner will release that copy. Please do not treat this visit as confirmed.

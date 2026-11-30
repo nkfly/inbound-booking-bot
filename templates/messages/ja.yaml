@@ -82,7 +82,8 @@ keys:
   handoff_wait_outside: |
     現在は担当者が返信する時間の外です。{expectation}
   reminder: |
-    店舗からの確認です（AIが送信）。{offering}、{date} {time}（{timezone}）。受付番号 {booking_id}。場所は {place} です。
+    店舗からの確認です（AIが送信）。{offering}、{date} {time}（{timezone}）。受付番号 {booking_id}。
+    場所：{place}
     来店できる場合は YES、キャンセルする場合は CANCEL {booking_id} と返信してください。
   cancel_received: |
     {booking_id} のキャンセルを受け付け、店舗に伝えました。外部の予約サイトに残っている場合は、店舗が取り消します。この来店は確定予約として扱わないでください。

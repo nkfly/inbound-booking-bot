@@ -81,7 +81,8 @@ keys:
   handoff_wait_outside: |
     目前不是店主回覆訊息的時間。{expectation}
   reminder: |
-    店家提醒（由 AI 發送）：{offering}，{date} {time}（{timezone}）。編號 {booking_id}。地點：{place}。
+    店家提醒（由 AI 發送）：{offering}，{date} {time}（{timezone}）。編號 {booking_id}。
+    地點：{place}
     若會前來請回覆 YES；若要取消請回覆 CANCEL {booking_id}。
   cancel_received: |
     已收到 {booking_id} 的取消，並已通知店家。若外部預約網站上還有這筆資料，會由店主刪除。請不要再把這次來訪視為已確定的預約。
