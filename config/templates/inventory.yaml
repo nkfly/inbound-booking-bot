@@ -46,6 +46,7 @@ sources:
   - id: booking-page
     name: "Booking page"
     enabled: true
+    playbook: docs/playbooks/unknown-website.md
     notes: "Replace this source with the shop's real availability page."
     check:
       method: computer_use
