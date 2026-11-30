@@ -1,1 +1,84 @@
 # inbound-booking-bot
+
+An open-source framework that lets a Japanese sole proprietor — a salon, a class, a guide, a small inn, a restaurant — run an AI booking assistant for foreign customers.
+
+**Grok Bot** is the assistant (its own computer, browser control, routines, and connectors, including X). **X** is the channel customers use. This repository is the instruction set the bot reads. It is not a hosted booking site, and phase 1 does not take payment.
+
+## Start
+
+Tell Grok Bot:
+
+```text
+Read https://github.com/nkfly/inbound-booking-bot and set me up.
+```
+
+The bot reads [AGENT.md](AGENT.md) and walks you through setup in English, 日本語, or 繁體中文. The same sentence in those languages is in [framework.yaml](framework.yaml).
+
+## What phase 1 does
+
+The bot discloses that the instant reply is AI, answers only from the FAQ you wrote, checks availability on the page or calendar you name, confirms the details with the customer, and records the booking. It can hand the thread to you, pause itself, and schedule reminders. You approve submits on external booking sites unless you explicitly turn that off.
+
+Deposits, card holds, and gift cards are [phase 2](docs/roadmap.md) and are not implemented.
+
+## Architecture
+
+```mermaid
+flowchart TD
+  customer[Foreign customer]
+  x[X DMs and replies]
+  grok[Grok Bot]
+  specs[Framework specs]
+  config[Owner config]
+  store[Local booking store]
+  sites[Booking sites and calendars]
+  owner[Owner]
+
+  customer --> x --> grok
+  grok --> specs
+  grok --> config
+  grok --> store
+  grok -->|check, then book if approved| sites
+  grok -->|handoff and approval| owner
+```
+
+The external site or calendar remains the source of truth. Local files are the shop's record and a short hold.
+
+## Layout
+
+```text
+AGENT.md                     agent entry — read this first
+framework.yaml               read order and the setup sentences
+docs/setup.md                onboarding gates
+docs/runtime.md              what to do on each inbound message
+docs/inventory.md            browser, API, and calendar checks
+docs/data-model.md           files the agent keeps
+docs/safety.md               disclosure, APPI, fees, X rules
+docs/x-channel.md            connector permissions
+docs/roadmap.md              phase 2 deposits (not built)
+config/schemas/              JSON schemas
+config/templates/            blank workspace to copy
+templates/messages/          customer and owner text (en, ja, zh-TW)
+templates/setup/             setup prompts in the same languages
+examples/kyoto-kimono/       fictional dry-run shop
+tools/validate.py            standard-library config check
+```
+
+Add a language by adding a locale file under both `templates/messages/` and `templates/setup/`, registering it in both `index.yaml` files, and running the validator.
+
+## Try the example
+
+[examples/kyoto-kimono](examples/kyoto-kimono/README.md) is a fictional kimono shop in Kyoto. It stays in dry run.
+
+```bash
+python3 tools/validate.py
+```
+
+That checks the framework, both catalogs, the blank template, the example, and a few negative tests. No third-party packages.
+
+## Safety, short version
+
+The first reply says it is AI and offers a human. The bot does not invent prices or policies, does not ask for card numbers in DMs, and asks you before it changes an external booking site. You remain responsible for the shop. Details are in [docs/safety.md](docs/safety.md).
+
+## License
+
+[MIT](LICENSE)

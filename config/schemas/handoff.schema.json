@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "handoff.schema.json",
+  "title": "Human handoff",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "channels", "hours", "pause_ai", "owner_commands"],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "channels": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "target"],
+        "properties": {
+          "type": {"type": "string", "enum": ["x_dm", "email", "phone"]},
+          "target": {"type": "string", "minLength": 1},
+          "note": {"type": "string"}
+        }
+      }
+    },
+    "hours": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["timezone", "weekly", "closed_dates", "inside_hours_wait_minutes", "outside_hours_expectation"],
+      "properties": {
+        "timezone": {"type": "string", "minLength": 1},
+        "closed_dates": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
+        },
+        "inside_hours_wait_minutes": {"type": "integer", "minimum": 1, "maximum": 240},
+        "outside_hours_expectation": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {"type": "string", "minLength": 1}
+        },
+        "weekly": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+          "properties": {
+            "mon": {"$ref": "#/$defs/day"},
+            "tue": {"$ref": "#/$defs/day"},
+            "wed": {"$ref": "#/$defs/day"},
+            "thu": {"$ref": "#/$defs/day"},
+            "fri": {"$ref": "#/$defs/day"},
+            "sat": {"$ref": "#/$defs/day"},
+            "sun": {"$ref": "#/$defs/day"}
+          }
+        }
+      }
+    },
+    "pause_ai": {"type": "boolean", "const": true},
+    "owner_commands": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approve", "reject", "release", "arrived", "no_show", "pause"],
+      "properties": {
+        "approve": {"$ref": "#/$defs/phrases"},
+        "reject": {"$ref": "#/$defs/phrases"},
+        "release": {"$ref": "#/$defs/phrases"},
+        "arrived": {"$ref": "#/$defs/phrases"},
+        "no_show": {"$ref": "#/$defs/phrases"},
+        "pause": {"$ref": "#/$defs/phrases"}
+      }
+    }
+  },
+  "$defs": {
+    "range": {
+      "type": "string",
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]$"
+    },
+    "day": {"type": "array", "items": {"$ref": "#/$defs/range"}},
+    "phrases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1}
+    }
+  }
+}

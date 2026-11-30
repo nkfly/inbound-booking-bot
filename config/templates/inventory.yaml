@@ -1,0 +1,60 @@
+schema_version: 1
+local_store_is_source_of_truth: false
+hold_minutes: 20
+hours:
+  timezone: Asia/Tokyo
+  slot_grid_minutes: 30
+  closed_dates: []
+  weekly:
+    mon:
+      - "10:00-18:00"
+    tue:
+      - "10:00-18:00"
+    wed:
+      - "10:00-18:00"
+    thu:
+      - "10:00-18:00"
+    fri:
+      - "10:00-18:00"
+    sat:
+      - "10:00-18:00"
+    sun:
+      - "10:00-18:00"
+offerings:
+  - id: visit
+    name:
+      en: "TODO: Offering name in English"
+      ja: "TODO: メニュー名"
+      zh-TW: "TODO: 方案名稱"
+    unit_kind: experience
+    resource_id: main-resource
+    units_available: 1
+    duration_minutes: 60
+    buffer_minutes: 0
+    party_size_min: 1
+    party_size_max: 4
+    source_id: booking-page
+    required_customer_fields:
+      - date
+      - time
+      - party_size
+      - name
+      - contact
+    optional_customer_fields:
+      - special_requests
+sources:
+  - id: booking-page
+    name: "Booking page"
+    enabled: true
+    notes: "Replace this source with the shop's real availability page."
+    check:
+      method: computer_use
+      url: "https://example.com/replace-with-your-booking-page"
+      hints:
+        - "TODO: Describe how a free slot looks, and what must not be clicked during a check."
+    book:
+      method: computer_use
+      url: "https://example.com/replace-with-your-booking-page"
+      on_failure: handoff
+      hints:
+        - "TODO: Describe the submit control. Stop if any payment field appears."

@@ -1,0 +1,59 @@
+schema_version: 1
+fixture: example
+mode: dry_run
+business:
+  id: kyo-nishiki
+  display_name: "Kyo-Nishiki Kimono"
+  legal_name: "Kyo-Nishiki Kimono Rental (fictional sole proprietor)"
+  kind: rental
+  operator:
+    role: sole_proprietor
+  description: "Fictional kimono rental in Higashiyama, Kyoto, for trying this framework. Not a real shop."
+  location:
+    country: JP
+    postal_code: "605-0000"
+    address: "1-2-3 Kasou-cho, Higashiyama-ku, Kyoto"
+    public_area: "Higashiyama, Kyoto (fictional sample)"
+    meeting_point: "Sample story only: a navy noren marked with the character 錦. This place is not real."
+  x_handle: "@kyonishiki_demo"
+languages:
+  owner: ja
+  customers:
+    - en
+    - ja
+    - zh-TW
+  customer_default: en
+timezone: Asia/Tokyo
+currency: JPY
+x:
+  handle: "@kyonishiki_demo"
+  connected: false
+  accept_dms: true
+  accept_public_replies: true
+safety:
+  require_owner_approval_before_external_booking: true
+  require_owner_approval_before_external_cancel: true
+  never_collect_payment_data_in_chat: true
+  move_personal_details_to_dm: true
+safety_ack:
+  recorded: true
+  phrase: "YES I UNDERSTAND"
+  at: "2026-11-30T11:00:00+09:00"
+  note: "Fictional sample record. This is not consent from a real shop owner."
+go_live:
+  approved: false
+  phrase: ""
+  at: ""
+  note: "Stay in dry_run. This sample has no approval to go live."
+reminders:
+  offsets_before:
+    - 24h
+    - 2h
+  no_reply_notifies_owner: true
+  no_show_grace_after_end: 30m
+  no_show_sweep_local_time: "21:00"
+data_dir: data
+notes_for_agent: |
+  Fictional Kyoto kimono shop used as a worked example. Keep fixture example and mode dry_run.
+  Do not contact real people, do not go live, and do not submit forms. example.com is not a shop.
+  The safety acknowledgement is fictional sample data, not a real person's consent.

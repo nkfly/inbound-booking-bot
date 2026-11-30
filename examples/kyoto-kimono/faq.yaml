@@ -1,0 +1,141 @@
+schema_version: 1
+unknown_policy: escalate
+items:
+  - id: access
+    keywords:
+      - "access"
+      - "directions"
+      - "address"
+      - "where"
+      - "アクセス"
+      - "住所"
+      - "怎麼去"
+      - "地址"
+    answer:
+      en: |
+        This shop is fictional and the address is not real. Do not visit it. The sample story is 1-2-3 Kasou-cho, Higashiyama-ku, Kyoto, 605-0000, about eight minutes on foot from the Kiyomizu-michi bus stop, with a navy noren marked 錦 and one step at the entrance.
+      ja: |
+        この店は架空で、住所は実在しません。訪れないでください。設定上の住所は〒605-0000 京都市東山区架空町1-2-3、清水道のバス停から徒歩約8分、入り口に一段、紺の「錦」の暖簾、という物語です。
+      zh-TW: |
+        這間店是虛構的，地址不是真的，請不要前往。故事中的地址是京都府東山區架空町1-2-3（605-0000），從清水道公車站步行約八分鐘，門口有一階，掛著藏青色、寫著「錦」的門簾。
+  - id: prices
+    keywords:
+      - "price"
+      - "cost"
+      - "how much"
+      - "料金"
+      - "いくら"
+      - "價格"
+      - "多少錢"
+    answer:
+      en: |
+        Standard kimono rental is 5500 yen per person, paid at the shop. Kimono rental with photo walk is 9900 yen per person, paid at the shop. This assistant does not calculate a total and does not take payment. The shop is fictional.
+      ja: |
+        着物レンタル（標準）は1名 5500円、散策撮影つきは1名 9900円で、どちらも店頭で支払います。このアシスタントは合計を計算せず、支払いも受け取りません。この店は架空です。
+      zh-TW: |
+        和服出租（標準）每人 5500 日圓，含拍照散步每人 9900 日圓，都在店裡支付。這個助理不算總額，也不收款。這間店是虛構的。
+  - id: payment
+    keywords:
+      - "payment"
+      - "pay"
+      - "card"
+      - "支払い"
+      - "カード"
+      - "付款"
+      - "信用卡"
+    answer:
+      en: |
+        Pay at the shop by cash or by card at the counter. There is no deposit in this phase. Do not send card numbers, gift-card codes, or passwords in this chat.
+      ja: |
+        支払いは店頭で、現金またはカウンターのカードです。この段階ではデポジットはありません。この会話でカード番号、ギフトカードのコード、パスワードは送らないでください。
+      zh-TW: |
+        請在店裡以現金或櫃台刷卡付款。這個階段不收訂金。請不要在這段對話傳送卡號、禮物卡代碼或密碼。
+  - id: cancellation
+    keywords:
+      - "cancellation"
+      - "cancel policy"
+      - "キャンセルポリシー"
+      - "キャンセル料"
+      - "取消規定"
+      - "取消費"
+    answer:
+      en: |
+        Cancel in this chat at least 24 hours before the start. Same-day cancellation is not automatic; the owner decides. This assistant does not collect a cancellation fee. Any fee the owner sets outside this assistant should stay within a reasonable estimate of the shop's actual loss.
+      ja: |
+        開始の24時間前までに、この会話でキャンセルしてください。当日のキャンセルは自動では受け付けず、店舗が判断します。このアシスタントはキャンセル料を受け取りません。店舗が別に定める料金は、店の実損の合理的な見積もりの範囲に留めるべきです。
+      zh-TW: |
+        請在開始前至少 24 小時在這段對話取消。當天取消不會自動成立，由店主決定。這個助理不收取取消費。店主若在助理之外另定費用，應維持在店家實際損失的合理估計之內。
+  - id: languages
+    keywords:
+      - "language"
+      - "english"
+      - "chinese"
+      - "言語"
+      - "英語"
+      - "語言"
+      - "中文"
+    answer:
+      en: |
+        This chat can be in Japanese, English, or Traditional Chinese. Dressing at the shop is explained in Japanese, with simple English and written notes. The shop is fictional.
+      ja: |
+        この会話は日本語、英語、繁體中文に対応します。着付けの説明は日本語で、簡単な英語とメモを添えます。この店は架空です。
+      zh-TW: |
+        這段對話可用日文、英文或繁體中文。店裡的著裝說明以日文為主，並搭配簡單英文和書面備註。這間店是虛構的。
+  - id: hours
+    keywords:
+      - "hours"
+      - "open"
+      - "closed"
+      - "営業"
+      - "定休"
+      - "營業"
+      - "公休"
+    answer:
+      en: |
+        Open 10:00-18:00 Japan time. Closed Wednesday. Closed on 1 January. A 60-minute visit must end by 18:00. A 120-minute visit must end by 18:00. Start times are every 30 minutes.
+      ja: |
+        営業は日本時間 10:00-18:00、水曜定休、1月1日は休みです。60分のメニューも120分のメニューも18:00までに終わる必要があります。開始は30分刻みです。
+      zh-TW: |
+        營業時間是日本時間 10:00-18:00，週三公休，1 月 1 日休息。60 分鐘和 120 分鐘的方案都必須在 18:00 前結束。開始時間以 30 分鐘為一格。
+  - id: included
+    keywords:
+      - "included"
+      - "bring"
+      - "含まれる"
+      - "持ち物"
+      - "包含"
+      - "要帶"
+    answer:
+      en: |
+        The rental includes a kimono, an obi, dressing help, and a small bag. The photo plan also includes a 30-minute walk and ends at the reserved end time. A specific pattern is not promised unless the owner confirms it in this chat.
+      ja: |
+        料金には着物、帯、着付け、小さなバッグが含まれます。散策撮影つきは30分の散歩を含み、予約の終了時刻に終わります。特定の柄は、この会話で店舗が認めた場合を除き約束しません。
+      zh-TW: |
+        費用包含和服、腰帶、著裝協助和一個小袋子。拍照方案另含 30 分鐘散步，並在預約的結束時間結束。除非店主在這段對話確認，否則不能保證特定花樣。
+  - id: contact
+    keywords:
+      - "contact"
+      - "phone"
+      - "連絡"
+      - "電話"
+      - "聯絡"
+    answer:
+      en: |
+        Contact the shop by direct message on this X account during setup. The sample phone +81-75-000-0000 is not a real shop number.
+      ja: |
+        連絡は、このXアカウントのダイレクトメッセージです。サンプルの電話 +81-75-000-0000 は実在の店の番号ではありません。
+      zh-TW: |
+        請用這個 X 帳號的私訊聯絡。範例電話 +81-75-000-0000 不是真實店家的號碼。
+  - id: no_show
+    keywords:
+      - "no-show"
+      - "no show"
+      - "無断"
+      - "未到"
+    answer:
+      en: |
+        If you have not arrived by 30 minutes after the end time, the visit may be marked a no-show and the time released. No fee is collected in this chat. Message us if the record is wrong.
+      ja: |
+        終了時刻から30分を過ぎても来店が確認できない場合、無断キャンセルとして記録し、その時間を空けることがあります。この会話では料金を受け取りません。記録が違う場合はメッセージを送ってください。
+      zh-TW: |
+        若結束時間後 30 分鐘仍未到，可能會記為未到並釋出時段。這段對話不收費。若記錄有誤，請傳訊息。

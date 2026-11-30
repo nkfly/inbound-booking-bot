@@ -1,0 +1,1632 @@
+#!/usr/bin/env python3
+"""Validate inbound-booking-bot workspaces, catalogs, and the framework tree.
+
+Uses only the Python standard library. Run from anywhere:
+
+    python3 tools/validate.py
+    python3 tools/validate.py examples/kyoto-kimono
+    python3 tools/validate.py --self-test
+
+No arguments check the framework tree, message and setup catalogs, the blank
+template workspace, the Kyoto example, and the negative self-tests.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+import shutil
+import sys
+import tempfile
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import available_timezones
+
+from yaml_subset import YamlError, load_yaml, parse_yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+
+SCHEMA_KEYS = {
+    "$schema",
+    "$id",
+    "title",
+    "description",
+    "type",
+    "properties",
+    "required",
+    "additionalProperties",
+    "items",
+    "enum",
+    "const",
+    "minLength",
+    "maxLength",
+    "minimum",
+    "maximum",
+    "pattern",
+    "minItems",
+    "maxItems",
+    "minProperties",
+    "maxProperties",
+}
+
+TYPES = {"object", "array", "string", "integer", "number", "boolean", "null"}
+
+REQUIRED_FILES = [
+    "AGENT.md",
+    "README.md",
+    "README.ja.md",
+    "README.zh-TW.md",
+    "LICENSE",
+    "framework.yaml",
+    ".gitignore",
+    "docs/setup.md",
+    "docs/runtime.md",
+    "docs/inventory.md",
+    "docs/data-model.md",
+    "docs/safety.md",
+    "docs/x-channel.md",
+    "docs/roadmap.md",
+    "examples/kyoto-kimono/README.md",
+    "tools/validate.py",
+    "tools/yaml_subset.py",
+]
+
+READ_SETUP = [
+    "AGENT.md",
+    "framework.yaml",
+    "docs/setup.md",
+    "docs/x-channel.md",
+    "docs/inventory.md",
+    "docs/data-model.md",
+    "docs/safety.md",
+    "templates/setup/index.yaml",
+    "templates/messages/index.yaml",
+    "config/templates/business.yaml",
+]
+
+READ_RUNTIME = [
+    "AGENT.md",
+    "docs/runtime.md",
+    "docs/inventory.md",
+    "docs/data-model.md",
+    "docs/safety.md",
+    "docs/x-channel.md",
+    "templates/messages/index.yaml",
+]
+
+WORKSPACE_FILES = ("business.yaml", "inventory.yaml", "faq.yaml", "handoff.yaml")
+
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+REQUIRED_FAQ_IDS = ("access", "prices", "payment", "cancellation", "languages", "hours")
+
+REQUIRED_BOOKING_FIELDS = ("date", "time", "party_size", "name", "contact")
+
+FORBIDDEN_KEY_PARTS = (
+    "password",
+    "passwd",
+    "secret",
+    "api_key",
+    "apikey",
+    "access_token",
+    "refresh_token",
+    "card_number",
+    "gift_card",
+    "cvv",
+    "cvc",
+)
+
+ASCII_PHRASES = {
+    "human_request_phrases": "HUMAN",
+    "confirm_phrases": "YES",
+    "cancel_phrases": "CANCEL",
+    "change_phrases": "CHANGE",
+    "none_phrases": "NONE",
+}
+
+OWNER_COMMAND_TOKENS = {
+    "approve": "APPROVE",
+    "reject": "REJECT",
+    "release": "RELEASE",
+    "arrived": "ARRIVED",
+    "no_show": "NO-SHOW",
+    "pause": "PAUSE",
+}
+
+LOCALE_RE = re.compile(r"^[a-z]{2}(-[A-Z]{2})?$")
+PLACEHOLDER_RE = re.compile(r"\{([a-z_]+)\}")
+OFFSET_RE = re.compile(r"^([1-9][0-9]*)([mhd])$")
+TIMESTAMP_RE = re.compile(
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$"
+)
+CIVIL_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$")
+DATE_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+TIME_RE = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
+CARD_RE = re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)")
+URL_SECRET_RE = re.compile(r"(api_key|access_token|token|password)=", re.I)
+HANDLE_RE = re.compile(r"^@[A-Za-z0-9_]{1,15}$")
+
+SECRET_RES = (
+    re.compile(r"sk_live_[A-Za-z0-9]"),
+    re.compile(r"sk_test_[A-Za-z0-9]"),
+    re.compile(r"AKIA[0-9A-Z]{16}"),
+)
+
+AUDIT_KEYS = {
+    "ts",
+    "actor",
+    "action",
+    "booking_id",
+    "conversation_id",
+    "result",
+    "source_id",
+    "routine_id",
+    "sample",
+}
+
+REMINDER_STATUS_FOR_ROUTINE = {
+    "scheduled": {"scheduled"},
+    "sent": {"sent", "replied_confirm", "replied_cancel", "no_reply"},
+    "skipped": {"skipped"},
+    "cancelled": {"skipped"},
+    "failed": {"failed"},
+}
+
+
+def main(argv: list[str]) -> int:
+    args = argv[1:]
+    if not args:
+        errors = full_check()
+    else:
+        errors = []
+        if "--self-test" in args:
+            errors.extend(prefix("self-test", self_test()))
+            args = [arg for arg in args if arg != "--self-test"]
+        for arg in args:
+            if arg.startswith("-"):
+                errors.append(f"unknown argument {arg}")
+                continue
+            errors.extend(validate_workspace(Path(arg)))
+    if errors:
+        for error in errors:
+            print(error)
+        print(f"{len(errors)} error(s)")
+        return 1
+    print("OK")
+    return 0
+
+
+def full_check() -> list[str]:
+    errors: list[str] = []
+    errors.extend(prefix("framework", check_framework()))
+    errors.extend(prefix("catalogs", check_catalogs()))
+    errors.extend(validate_workspace(ROOT / "config" / "templates"))
+    errors.extend(validate_workspace(ROOT / "examples" / "kyoto-kimono"))
+    errors.extend(prefix("self-test", self_test()))
+    return errors
+
+
+def prefix(scope: str, errors: list[str]) -> list[str]:
+    return [f"{scope}: {error}" for error in errors]
+
+
+def load_json(path: Path) -> object:
+    with path.open(encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def check_framework() -> list[str]:
+    errors: list[str] = []
+    for relative in REQUIRED_FILES:
+        if not (ROOT / relative).is_file():
+            errors.append(f"missing {relative}")
+    schema_dir = ROOT / "config" / "schemas"
+    if not schema_dir.is_dir():
+        errors.append("missing config/schemas")
+    else:
+        for path in sorted(schema_dir.glob("*.json")):
+            relative = str(path.relative_to(ROOT))
+            try:
+                schema = load_json(path)
+                resolved = resolve_refs(schema, schema, set())
+            except (json.JSONDecodeError, ValueError) as exc:
+                errors.append(f"{relative}: {exc}")
+                continue
+            errors.extend(lint_schema(resolved, relative))
+            for name, sub in (schema.get("$defs") or {}).items():
+                try:
+                    errors.extend(lint_schema(resolve_refs(sub, schema, set()), f"{relative}#$defs/{name}"))
+                except ValueError as exc:
+                    errors.append(f"{relative}#$defs/{name}: {exc}")
+    try:
+        manifest = load_yaml(str(ROOT / "framework.yaml"))
+    except (OSError, YamlError) as exc:
+        return errors + [str(exc)]
+    if not isinstance(manifest, dict):
+        return errors + ["framework.yaml must be a mapping"]
+    if manifest.get("schema_version") != 1:
+        errors.append("framework.yaml schema_version must be 1")
+    if manifest.get("phase") != 1:
+        errors.append("framework.yaml phase must be 1")
+    if manifest.get("repository") != "https://github.com/nkfly/inbound-booking-bot":
+        errors.append("framework.yaml repository URL mismatch")
+    if manifest.get("entry") != "AGENT.md":
+        errors.append("framework.yaml entry must be AGENT.md")
+    read_order = manifest.get("read_order")
+    if not isinstance(read_order, dict):
+        errors.append("framework.yaml read_order missing")
+    else:
+        if read_order.get("setup") != READ_SETUP:
+            errors.append("framework.yaml read_order.setup does not match the validator")
+        if read_order.get("runtime") != READ_RUNTIME:
+            errors.append("framework.yaml read_order.runtime does not match the validator")
+        for group in ("setup", "runtime"):
+            for relative in read_order.get(group) or []:
+                if not (ROOT / relative).is_file():
+                    errors.append(f"read_order {group} missing {relative}")
+    sentences = manifest.get("owner_setup_sentence")
+    if not isinstance(sentences, dict):
+        errors.append("framework.yaml owner_setup_sentence missing")
+        sentences = {}
+    readme_for = {"en": "README.md", "ja": "README.ja.md", "zh-TW": "README.zh-TW.md"}
+    for locale, filename in readme_for.items():
+        sentence = sentences.get(locale)
+        path = ROOT / filename
+        if not isinstance(sentence, str) or "https://github.com/nkfly/inbound-booking-bot" not in sentence:
+            errors.append(f"owner_setup_sentence.{locale} must include the repository URL")
+            continue
+        if path.is_file() and sentence not in path.read_text(encoding="utf-8"):
+            errors.append(f"{filename} must contain the {locale} setup sentence exactly")
+        if path.is_file():
+            text = path.read_text(encoding="utf-8")
+            if "```mermaid" not in text:
+                errors.append(f"{filename} must include a mermaid diagram")
+            if "AGENT.md" not in text:
+                errors.append(f"{filename} must point agents at AGENT.md")
+    minimum = manifest.get("minimum_locales")
+    if minimum != ["en", "ja", "zh-TW"]:
+        errors.append("minimum_locales must be en, ja, zh-TW")
+    agent = ROOT / "AGENT.md"
+    if agent.is_file():
+        text = agent.read_text(encoding="utf-8")
+        if sentences.get("en") and sentences["en"] not in text:
+            errors.append("AGENT.md must contain the English setup sentence")
+        for needle in ("dry_run", "ai_disclosure", "YES GO LIVE", "docs/safety.md"):
+            if needle not in text:
+                errors.append(f"AGENT.md must mention {needle}")
+    license_text = (ROOT / "LICENSE").read_text(encoding="utf-8") if (ROOT / "LICENSE").is_file() else ""
+    if "Permission is hereby granted" not in license_text or "MIT" not in license_text:
+        errors.append("LICENSE must be the MIT license")
+    for path in ROOT.rglob("*"):
+        if not path.is_file():
+            continue
+        if any(part in {".git", "__pycache__"} for part in path.parts):
+            continue
+        if path.suffix.lower() not in {".md", ".yaml", ".yml", ".json", ".py", ".jsonl", ".txt"}:
+            continue
+        try:
+            body = path.read_text(encoding="utf-8")
+        except UnicodeError as exc:
+            errors.append(f"{path.relative_to(ROOT)}: {exc}")
+            continue
+        for pattern in SECRET_RES:
+            if pattern.search(body):
+                errors.append(f"{path.relative_to(ROOT)} matches secret pattern {pattern.pattern}")
+    return errors
+
+
+def lint_schema(schema: object, path: str) -> list[str]:
+    errors: list[str] = []
+    if not isinstance(schema, dict):
+        return [f"{path}: schema must be an object"]
+    unknown = sorted(set(schema) - SCHEMA_KEYS)
+    if unknown:
+        errors.append(f"{path}: unknown schema keywords {unknown}")
+    if "type" in schema and schema["type"] not in TYPES:
+        errors.append(f"{path}: unsupported type {schema['type']!r}")
+    if "pattern" in schema:
+        try:
+            re.compile(schema["pattern"])
+        except re.error as exc:
+            errors.append(f"{path}: bad pattern {exc}")
+    if "additionalProperties" in schema and not isinstance(schema["additionalProperties"], (bool, dict)):
+        errors.append(f"{path}: additionalProperties must be a boolean or a schema")
+    properties = schema.get("properties")
+    if "properties" in schema and not isinstance(properties, dict):
+        errors.append(f"{path}: properties must be an object")
+        properties = {}
+    if isinstance(properties, dict):
+        for key, sub in properties.items():
+            errors.extend(lint_schema(sub, f"{path}.properties.{key}"))
+    if isinstance(schema.get("additionalProperties"), dict):
+        errors.extend(lint_schema(schema["additionalProperties"], f"{path}.additionalProperties"))
+    if "items" in schema:
+        errors.extend(lint_schema(schema["items"], f"{path}.items"))
+    required = schema.get("required")
+    if "required" in schema:
+        if not isinstance(required, list) or not all(isinstance(item, str) for item in required):
+            errors.append(f"{path}: required must be a list of strings")
+        elif isinstance(properties, dict):
+            for key in required:
+                if key not in properties:
+                    errors.append(f"{path}: required {key} is not in properties")
+    if "enum" in schema and not isinstance(schema["enum"], list):
+        errors.append(f"{path}: enum must be a list")
+    return errors
+
+
+def validate_instance(instance: object, schema: dict, path: str = "$") -> list[str]:
+    errors: list[str] = []
+    if "const" in schema and instance != schema["const"]:
+        return [f"{path}: expected {schema['const']!r}"]
+    expected = schema.get("type")
+    if expected is not None and not type_ok(instance, expected):
+        return [f"{path}: expected type {expected}, got {json_type(instance)}"]
+    if "enum" in schema and instance not in schema["enum"]:
+        errors.append(f"{path}: {instance!r} is not one of {schema['enum']}")
+    if expected == "string" and isinstance(instance, str):
+        if "minLength" in schema and len(instance) < schema["minLength"]:
+            errors.append(f"{path}: shorter than {schema['minLength']}")
+        if "maxLength" in schema and len(instance) > schema["maxLength"]:
+            errors.append(f"{path}: longer than {schema['maxLength']}")
+        if "pattern" in schema and re.search(schema["pattern"], instance) is None:
+            errors.append(f"{path}: does not match {schema['pattern']}")
+    if expected in {"integer", "number"} and isinstance(instance, (int, float)) and not isinstance(instance, bool):
+        if "minimum" in schema and instance < schema["minimum"]:
+            errors.append(f"{path}: below minimum {schema['minimum']}")
+        if "maximum" in schema and instance > schema["maximum"]:
+            errors.append(f"{path}: above maximum {schema['maximum']}")
+    if expected == "array" and isinstance(instance, list):
+        if "minItems" in schema and len(instance) < schema["minItems"]:
+            errors.append(f"{path}: fewer than {schema['minItems']} items")
+        if "maxItems" in schema and len(instance) > schema["maxItems"]:
+            errors.append(f"{path}: more than {schema['maxItems']} items")
+        if "items" in schema:
+            for index, item in enumerate(instance):
+                errors.extend(validate_instance(item, schema["items"], f"{path}[{index}]"))
+    if expected == "object" and isinstance(instance, dict):
+        if "minProperties" in schema and len(instance) < schema["minProperties"]:
+            errors.append(f"{path}: fewer than {schema['minProperties']} properties")
+        if "maxProperties" in schema and len(instance) > schema["maxProperties"]:
+            errors.append(f"{path}: more than {schema['maxProperties']} properties")
+        properties = schema.get("properties", {})
+        additional = schema.get("additionalProperties", True)
+        for key in schema.get("required", []):
+            if key not in instance:
+                errors.append(f"{path}.{key}: missing required property")
+        for key, value in instance.items():
+            child = f"{path}.{key}"
+            if key in properties:
+                errors.extend(validate_instance(value, properties[key], child))
+            elif additional is False:
+                errors.append(f"{child}: additional property is not allowed")
+            elif isinstance(additional, dict):
+                errors.extend(validate_instance(value, additional, child))
+    return errors
+
+
+def type_ok(value: object, expected: str) -> bool:
+    if expected == "object":
+        return isinstance(value, dict)
+    if expected == "array":
+        return isinstance(value, list)
+    if expected == "string":
+        return isinstance(value, str)
+    if expected == "boolean":
+        return isinstance(value, bool)
+    if expected == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if expected == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if expected == "null":
+        return value is None
+    return False
+
+
+def json_type(value: object) -> str:
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, int):
+        return "integer"
+    if isinstance(value, float):
+        return "number"
+    if isinstance(value, str):
+        return "string"
+    if isinstance(value, list):
+        return "array"
+    if isinstance(value, dict):
+        return "object"
+    return type(value).__name__
+
+
+def load_schema(name: str) -> dict:
+    path = ROOT / "config" / "schemas" / name
+    schema = load_json(path)
+    if not isinstance(schema, dict):
+        raise TypeError(f"{name} is not an object")
+    resolved = resolve_refs(schema, schema, set())
+    if not isinstance(resolved, dict):
+        raise TypeError(f"{name} did not resolve to an object")
+    return resolved
+
+
+def resolve_refs(node: object, root: dict, seen: set[str]) -> object:
+    if isinstance(node, dict):
+        if "$ref" in node:
+            if set(node) != {"$ref"}:
+                raise ValueError(f"$ref cannot sit next to other keywords: {sorted(node)}")
+            ref = node["$ref"]
+            if not isinstance(ref, str) or not ref.startswith("#/$defs/"):
+                raise ValueError(f"unsupported ref {ref!r}")
+            name = ref.removeprefix("#/$defs/")
+            if name in seen:
+                raise ValueError(f"cyclic ref {ref}")
+            target = root.get("$defs", {}).get(name) if isinstance(root.get("$defs"), dict) else None
+            if not isinstance(target, dict):
+                raise ValueError(f"missing {ref}")
+            return resolve_refs(copy.deepcopy(target), root, seen | {name})
+        return {key: resolve_refs(value, root, seen) for key, value in node.items() if key != "$defs"}
+    if isinstance(node, list):
+        return [resolve_refs(item, root, seen) for item in node]
+    return node
+
+
+def check_catalogs() -> list[str]:
+    errors: list[str] = []
+    try:
+        messages = load_catalog(ROOT / "templates" / "messages")
+        prompts = load_catalog(ROOT / "templates" / "setup")
+    except (OSError, YamlError, ValueError) as exc:
+        return [str(exc)]
+    errors.extend(messages["errors"])
+    errors.extend(prompts["errors"])
+    message_locales = [(item["id"], item["label"]) for item in messages["locales"]]
+    prompt_locales = [(item["id"], item["label"]) for item in prompts["locales"]]
+    if message_locales != prompt_locales:
+        errors.append("setup locales must match message locales (id and label, same order)")
+    ids = [item[0] for item in message_locales]
+    for required in ("en", "ja", "zh-TW"):
+        if required not in ids:
+            errors.append(f"catalog is missing required locale {required}")
+    return errors
+
+
+def load_catalog(directory: Path) -> dict:
+    errors: list[str] = []
+    index_path = directory / "index.yaml"
+    index = load_yaml(str(index_path))
+    if not isinstance(index, dict):
+        raise ValueError(f"{index_path}: must be a mapping")
+    if index.get("schema_version") != 1:
+        errors.append(f"{index_path}: schema_version must be 1")
+    locales = index.get("locales")
+    required = index.get("required_keys")
+    if not isinstance(locales, list) or not locales:
+        raise ValueError(f"{index_path}: locales must be a non-empty list")
+    if not isinstance(required, list) or not required:
+        raise ValueError(f"{index_path}: required_keys must be a non-empty list")
+    seen_ids: set[str] = set()
+    seen_files: set[str] = set()
+    locale_rows = []
+    for row in locales:
+        if not isinstance(row, dict):
+            errors.append(f"{index_path}: locale entry must be a mapping")
+            continue
+        locale_id = row.get("id")
+        label = row.get("label")
+        filename = row.get("file")
+        if not isinstance(locale_id, str) or LOCALE_RE.fullmatch(locale_id) is None:
+            errors.append(f"{index_path}: bad locale id {locale_id!r}")
+            continue
+        if locale_id in seen_ids:
+            errors.append(f"{index_path}: duplicate locale {locale_id}")
+        seen_ids.add(locale_id)
+        if not isinstance(label, str) or not label.strip():
+            errors.append(f"{index_path}: locale {locale_id} needs a label")
+        if not isinstance(filename, str) or "/" in filename or filename.startswith("."):
+            errors.append(f"{index_path}: bad file for {locale_id}")
+            continue
+        if filename in seen_files:
+            errors.append(f"{index_path}: duplicate file {filename}")
+        seen_files.add(filename)
+        locale_rows.append({"id": locale_id, "label": label, "file": filename})
+    placeholder_map: dict[str, list[str]] = {}
+    for row in required:
+        if not isinstance(row, dict) or not isinstance(row.get("id"), str):
+            errors.append(f"{index_path}: required key entries need an id")
+            continue
+        key_id = row["id"]
+        placeholders = row.get("placeholders", [])
+        if key_id in placeholder_map:
+            errors.append(f"{index_path}: duplicate required key {key_id}")
+        if not isinstance(placeholders, list) or not all(isinstance(item, str) for item in placeholders):
+            errors.append(f"{index_path}: placeholders for {key_id} must be a list of strings")
+            placeholders = []
+        placeholder_map[key_id] = placeholders
+    bodies: dict[str, dict] = {}
+    kind = "keys" if directory.name == "messages" else "prompts"
+    schema_name = "message.schema.json" if kind == "keys" else "setup-prompt.schema.json"
+    schema = load_schema(schema_name)
+    for row in locale_rows:
+        path = directory / row["file"]
+        try:
+            document = load_yaml(str(path))
+        except (OSError, YamlError) as exc:
+            errors.append(str(exc))
+            continue
+        rel = str(path.relative_to(ROOT))
+        errors.extend(validate_instance(document, schema, rel))
+        if not isinstance(document, dict):
+            continue
+        if document.get("locale") != row["id"]:
+            errors.append(f"{rel}: locale must be {row['id']}")
+        if document.get("label") != row["label"]:
+            errors.append(f"{rel}: label must be {row['label']!r}")
+        bucket = document.get(kind)
+        if not isinstance(bucket, dict):
+            continue
+        bodies[row["id"]] = bucket
+        expected = set(placeholder_map)
+        found = set(bucket)
+        if found != expected:
+            missing = sorted(expected - found)
+            extra = sorted(found - expected)
+            if missing:
+                errors.append(f"{rel}: missing {kind} {missing}")
+            if extra:
+                errors.append(f"{rel}: unknown {kind} {extra}")
+        for key_id, placeholders in placeholder_map.items():
+            value = bucket.get(key_id)
+            if not isinstance(value, str):
+                continue
+            if value.strip() == "":
+                errors.append(f"{rel}: {kind}.{key_id} is empty")
+            errors.extend(check_placeholders(value, placeholders, f"{rel}:{kind}.{key_id}"))
+        if kind == "keys":
+            errors.extend(check_phrase_lists(document, rel))
+        errors.extend(find_forbidden(document, rel))
+    if kind == "keys":
+        for locale, bucket in bodies.items():
+            disclosure = bucket.get("ai_disclosure")
+            if isinstance(disclosure, str) and not (20 <= len(disclosure.strip()) <= 500):
+                errors.append(f"{directory.name}/{locale}: ai_disclosure must be 20 to 500 characters")
+    return {"errors": errors, "locales": locale_rows, "placeholders": placeholder_map, "bodies": bodies}
+
+
+def check_placeholders(text: str, allowed: list[str], path: str) -> list[str]:
+    found = PLACEHOLDER_RE.findall(text)
+    errors = []
+    allowed_set = set(allowed)
+    for name in sorted(set(found) - allowed_set):
+        errors.append(f"{path}: unexpected placeholder {{{name}}}")
+    for name in allowed:
+        if f"{{{name}}}" not in text:
+            errors.append(f"{path}: missing placeholder {{{name}}}")
+    if text.count("{") != len(found) or text.count("}") != len(found):
+        errors.append(f"{path}: unbalanced or non-placeholder braces")
+    return errors
+
+
+def check_phrase_lists(document: dict, path: str) -> list[str]:
+    errors = []
+    for field, token in ASCII_PHRASES.items():
+        values = document.get(field)
+        if not isinstance(values, list):
+            continue
+        if len(values) != len(set(values)):
+            errors.append(f"{path}: duplicate entries in {field}")
+        if token not in values:
+            errors.append(f"{path}: {field} must include the shared token {token}")
+    return errors
+
+
+def find_forbidden(value: object, path: str) -> list[str]:
+    errors = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if bad_key(key):
+                errors.append(f"{path}.{key}: forbidden field name")
+            errors.extend(find_forbidden(item, f"{path}.{key}"))
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            errors.extend(find_forbidden(item, f"{path}[{index}]"))
+    elif isinstance(value, str):
+        if URL_SECRET_RE.search(value):
+            errors.append(f"{path}: URL or text contains an embedded credential query")
+        if CARD_RE.search(value):
+            errors.append(f"{path}: looks like a payment card number")
+    return errors
+
+
+def bad_key(key: str) -> bool:
+    norm = key.lower().replace("-", "")
+    return any(part.replace("_", "") in norm for part in FORBIDDEN_KEY_PARTS)
+
+
+def validate_workspace(path: Path) -> list[str]:
+    workspace = path if path.is_absolute() else (Path.cwd() / path).resolve()
+    display = str(path)
+    errors: list[str] = []
+    if not workspace.is_dir():
+        return [f"{display}: workspace directory not found"]
+    documents: dict[str, object] = {}
+    for filename in WORKSPACE_FILES:
+        file_path = workspace / filename
+        if not file_path.is_file():
+            errors.append(f"{display}: missing {filename}")
+            continue
+        try:
+            documents[filename] = load_yaml(str(file_path))
+        except YamlError as exc:
+            errors.append(f"{display}: {exc}")
+    if len(documents) != len(WORKSPACE_FILES):
+        return errors
+    schemas = {
+        "business.yaml": load_schema("business.schema.json"),
+        "inventory.yaml": load_schema("inventory.schema.json"),
+        "faq.yaml": load_schema("faq.schema.json"),
+        "handoff.yaml": load_schema("handoff.schema.json"),
+    }
+    for filename, schema in schemas.items():
+        errors.extend(validate_instance(documents[filename], schema, f"{display}/{filename}"))
+        errors.extend(find_forbidden(documents[filename], f"{display}/{filename}"))
+    business = documents["business.yaml"]
+    inventory = documents["inventory.yaml"]
+    faq = documents["faq.yaml"]
+    handoff = documents["handoff.yaml"]
+    if not all(isinstance(item, dict) for item in (business, inventory, faq, handoff)):
+        return errors
+    try:
+        catalog = load_catalog(ROOT / "templates" / "messages")
+    except (OSError, YamlError, ValueError) as exc:
+        return errors + [str(exc)]
+    errors.extend(prefix(f"{display} catalogs", catalog["errors"]))
+    errors.extend(apply_message_overrides(display, workspace, catalog))
+    errors.extend(cross_check_config(display, business, inventory, faq, handoff, catalog))
+    data_dir = workspace / str(business.get("data_dir", "data"))
+    errors.extend(validate_data(display, workspace, data_dir, business, inventory, catalog))
+    return errors
+
+
+def apply_message_overrides(display: str, workspace: Path, catalog: dict) -> list[str]:
+    directory = workspace / "messages"
+    if not directory.is_dir():
+        return []
+    errors: list[str] = []
+    schema = load_schema("message.schema.json")
+    placeholders = catalog.get("placeholders") or {}
+    known = catalog_ids(catalog)
+    for path in sorted(directory.glob("*.yaml")):
+        rel = f"{display}/messages/{path.name}"
+        try:
+            document = load_yaml(str(path))
+        except YamlError as exc:
+            errors.append(str(exc))
+            continue
+        errors.extend(validate_instance(document, schema, rel))
+        errors.extend(find_forbidden(document, rel))
+        if not isinstance(document, dict):
+            continue
+        errors.extend(check_phrase_lists(document, rel))
+        locale = document.get("locale")
+        bucket = document.get("keys")
+        if locale not in known:
+            errors.append(f"{rel}: locale {locale} is not in the framework catalog")
+            continue
+        if not isinstance(bucket, dict):
+            continue
+        expected = set(placeholders)
+        if set(bucket) != expected:
+            errors.append(f"{rel}: override keys must match the catalog exactly")
+        else:
+            catalog.setdefault("bodies", {})[locale] = bucket
+            for key_id, names in placeholders.items():
+                value = bucket.get(key_id)
+                if isinstance(value, str):
+                    errors.extend(check_placeholders(value, names, f"{rel}:keys.{key_id}"))
+    return errors
+
+
+def cross_check_config(display, business, inventory, faq, handoff, catalog) -> list[str]:
+    errors = []
+    fixture = business.get("fixture")
+    mode = business.get("mode")
+    locales = catalog_ids(catalog)
+    languages = business.get("languages") if isinstance(business.get("languages"), dict) else {}
+    customers = languages.get("customers") if isinstance(languages.get("customers"), list) else []
+    owner_language = languages.get("owner")
+    default_language = languages.get("customer_default")
+    if default_language not in customers:
+        errors.append(f"{display}: languages.customer_default must be one of languages.customers")
+    if owner_language not in locales:
+        errors.append(f"{display}: owner language {owner_language} has no message catalog")
+    for locale in customers:
+        if locale not in locales:
+            errors.append(f"{display}: customer language {locale} has no message catalog")
+    zone = business.get("timezone")
+    if isinstance(zone, str) and zone not in available_timezones():
+        errors.append(f"{display}: unknown timezone {zone}")
+    if fixture in {"template", "example"} and mode != "dry_run":
+        errors.append(f"{display}: fixture {fixture} must stay mode dry_run")
+    if mode == "live":
+        if fixture != "owner":
+            errors.append(f"{display}: mode live is only for fixture owner")
+        if business.get("x", {}).get("connected") is not True:
+            errors.append(f"{display}: mode live requires x.connected true")
+        go_live = business.get("go_live") if isinstance(business.get("go_live"), dict) else {}
+        safety = business.get("safety_ack") if isinstance(business.get("safety_ack"), dict) else {}
+        if go_live.get("approved") is not True:
+            errors.append(f"{display}: mode live requires go_live.approved true")
+        if safety.get("recorded") is not True:
+            errors.append(f"{display}: mode live requires safety_ack.recorded true")
+    errors.extend(check_ack(display, business.get("go_live"), "go_live", "YES GO LIVE", "approved"))
+    errors.extend(check_ack(display, business.get("safety_ack"), "safety_ack", "YES I UNDERSTAND", "recorded"))
+    if fixture == "example":
+        notes = business.get("notes_for_agent", "")
+        safety_note = (business.get("safety_ack") or {}).get("note", "")
+        if not isinstance(notes, str) or "fictional" not in notes.lower():
+            errors.append(f"{display}: example notes_for_agent must say the shop is fictional")
+        if not isinstance(safety_note, str) or "fictional" not in safety_note.lower():
+            errors.append(f"{display}: example safety acknowledgement must be marked fictional")
+    todos = []
+    for name, document in (
+        ("business.yaml", business),
+        ("inventory.yaml", inventory),
+        ("faq.yaml", faq),
+        ("handoff.yaml", handoff),
+    ):
+        find_todos(document, f"{display}/{name}", todos)
+    if fixture == "template" and not todos:
+        errors.append(f"{display}: template workspace must keep at least one TODO placeholder")
+    if fixture != "template" and todos:
+        for item in todos:
+            errors.append(f"{item}: replace TODO before using this workspace")
+    handle = (business.get("x") or {}).get("handle") if isinstance(business.get("x"), dict) else None
+    if isinstance(handle, str) and HANDLE_RE.fullmatch(handle) is None:
+        errors.append(f"{display}: x.handle must look like @name (15 characters max)")
+    errors.extend(check_hours(display, "inventory", (inventory.get("hours") or {}), business.get("timezone")))
+    errors.extend(check_hours(display, "handoff", (handoff.get("hours") or {}), business.get("timezone")))
+    if (inventory.get("hours") or {}).get("timezone") != business.get("timezone"):
+        errors.append(f"{display}: inventory timezone must match business timezone")
+    if (handoff.get("hours") or {}).get("timezone") != business.get("timezone"):
+        errors.append(f"{display}: handoff timezone must match business timezone")
+    if inventory.get("local_store_is_source_of_truth") is not False:
+        errors.append(f"{display}: local files are not the source of truth in phase 1")
+    errors.extend(check_offerings(display, inventory, customers, locales))
+    errors.extend(check_sources(display, inventory))
+    errors.extend(check_faq(display, faq, customers, locales))
+    errors.extend(check_handoff(display, handoff, sorted(set(customers) | ({owner_language} if isinstance(owner_language, str) else set())), locales))
+    if handoff.get("pause_ai") is not True:
+        errors.append(f"{display}: pause_ai must stay true in phase 1")
+    return errors
+
+
+def catalog_ids(catalog: dict) -> set[str]:
+    return {row["id"] for row in catalog.get("locales", [])}
+
+
+def check_ack(display: str, block: object, name: str, phrase: str, flag: str) -> list[str]:
+    if not isinstance(block, dict):
+        return []
+    errors = []
+    on = block.get(flag) is True
+    if on:
+        if block.get("phrase") != phrase:
+            errors.append(f"{display}: {name}.phrase must be exactly {phrase!r} once recorded")
+        when = block.get("at")
+        if not isinstance(when, str) or TIMESTAMP_RE.fullmatch(when) is None or not valid_timestamp(when):
+            errors.append(f"{display}: {name} needs a timestamp when it is recorded")
+    else:
+        if block.get("phrase") not in ("", None):
+            errors.append(f"{display}: {name}.phrase must be empty until the owner uses the exact phrase")
+        if block.get("at") not in ("", None):
+            errors.append(f"{display}: {name} timestamp must be empty until recorded")
+    return errors
+
+
+def valid_timestamp(value: str) -> bool:
+    try:
+        datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return True
+
+
+def find_todos(value: object, path: str, found: list[str]) -> None:
+    if isinstance(value, str) and value.startswith("TODO:"):
+        found.append(path)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            find_todos(item, f"{path}.{key}", found)
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            find_todos(item, f"{path}[{index}]", found)
+
+
+def check_hours(display: str, label: str, hours: object, timezone: object) -> list[str]:
+    if not isinstance(hours, dict):
+        return []
+    errors = []
+    if hours.get("timezone") != timezone:
+        errors.append(f"{display}: {label} hours timezone must match the business")
+    weekly = hours.get("weekly")
+    if not isinstance(weekly, dict):
+        return errors
+    grid = hours.get("slot_grid_minutes", 30)
+    for day in WEEKDAYS:
+        ranges = weekly.get(day)
+        if not isinstance(ranges, list):
+            continue
+        parsed = []
+        for raw in ranges:
+            if not isinstance(raw, str) or "-" not in raw:
+                continue
+            start, end = raw.split("-", 1)
+            if TIME_RE.fullmatch(start) is None or TIME_RE.fullmatch(end) is None:
+                continue
+            start_m = minutes(start)
+            end_m = minutes(end)
+            if end_m <= start_m:
+                errors.append(f"{display}: {label} {day} range {raw} is empty or reversed")
+            if isinstance(grid, int) and (start_m % grid != 0 or end_m % grid != 0):
+                errors.append(f"{display}: {label} {day} range {raw} is off the {grid}-minute grid")
+            parsed.append((start_m, end_m, raw))
+        parsed.sort()
+        for prev, nxt in zip(parsed, parsed[1:]):
+            if nxt[0] < prev[1]:
+                errors.append(f"{display}: {label} {day} ranges {prev[2]} and {nxt[2]} overlap")
+    for raw in hours.get("closed_dates") or []:
+        if isinstance(raw, str) and not valid_date(raw):
+            errors.append(f"{display}: {label} closed date {raw} is not a real date")
+    return errors
+
+
+def minutes(value: str) -> int:
+    hour, minute = value.split(":")
+    return int(hour) * 60 + int(minute)
+
+
+def valid_date(value: str) -> bool:
+    if DATE_RE.fullmatch(value) is None:
+        return False
+    try:
+        datetime.strptime(value, "%Y-%m-%d")
+    except ValueError:
+        return False
+    return True
+
+
+def check_offerings(display: str, inventory: dict, customers: list, locales: set[str]) -> list[str]:
+    errors = []
+    offerings = inventory.get("offerings")
+    if not isinstance(offerings, list):
+        return errors
+    seen = set()
+    resources: dict[str, int] = {}
+    for index, offering in enumerate(offerings):
+        if not isinstance(offering, dict):
+            continue
+        offering_id = offering.get("id")
+        path = f"{display}/inventory.yaml offerings[{index}]"
+        if offering_id in seen:
+            errors.append(f"{path}: duplicate id {offering_id}")
+        seen.add(offering_id)
+        names = offering.get("name")
+        errors.extend(check_locale_map(names, customers, locales, f"{path}.name"))
+        required = offering.get("required_customer_fields") or []
+        optional = offering.get("optional_customer_fields") or []
+        if isinstance(required, list) and isinstance(optional, list):
+            missing = [field for field in REQUIRED_BOOKING_FIELDS if field not in required]
+            if missing:
+                errors.append(f"{path}: required_customer_fields missing {missing}")
+            if "special_requests" not in required and "special_requests" not in optional:
+                errors.append(f"{path}: special_requests must be required or optional")
+            overlap = sorted(set(required) & set(optional))
+            if overlap:
+                errors.append(f"{path}: fields in both required and optional: {overlap}")
+        low = offering.get("party_size_min")
+        high = offering.get("party_size_max")
+        if isinstance(low, int) and isinstance(high, int) and high < low:
+            errors.append(f"{path}: party_size_max is below party_size_min")
+        resource = offering.get("resource_id")
+        units = offering.get("units_available")
+        if isinstance(resource, str) and isinstance(units, int):
+            if resource in resources and resources[resource] != units:
+                errors.append(f"{path}: resource {resource} must use the same units_available everywhere")
+            resources[resource] = units
+    source_ids = set()
+    for source in inventory.get("sources") or []:
+        if isinstance(source, dict):
+            source_ids.add(source.get("id"))
+    enabled_ids = set()
+    for source in inventory.get("sources") or []:
+        if isinstance(source, dict) and source.get("enabled") is True:
+            enabled_ids.add(source.get("id"))
+    for offering in offerings:
+        if not isinstance(offering, dict):
+            continue
+        if offering.get("source_id") not in source_ids:
+            errors.append(f"{display}: offering {offering.get('id')} points at unknown source")
+        elif offering.get("source_id") not in enabled_ids:
+            errors.append(f"{display}: offering {offering.get('id')} points at a disabled source")
+    return errors
+
+
+def check_locale_map(value: object, required_locales: list, catalog: set[str], path: str) -> list[str]:
+    errors = []
+    if not isinstance(value, dict):
+        return errors
+    for key in value:
+        if not isinstance(key, str) or LOCALE_RE.fullmatch(key) is None:
+            errors.append(f"{path}: bad locale key {key!r}")
+        elif key not in catalog:
+            errors.append(f"{path}: locale {key} has no catalog; add it before using it")
+    for locale in required_locales:
+        if locale not in value or not isinstance(value.get(locale), str) or value.get(locale).strip() == "":
+            errors.append(f"{path}: missing text for {locale}")
+    return errors
+
+
+def check_sources(display: str, inventory: dict) -> list[str]:
+    errors = []
+    sources = inventory.get("sources")
+    if not isinstance(sources, list):
+        return errors
+    seen = set()
+    enabled = 0
+    for index, source in enumerate(sources):
+        if not isinstance(source, dict):
+            continue
+        path = f"{display}/inventory.yaml sources[{index}]"
+        source_id = source.get("id")
+        if source_id in seen:
+            errors.append(f"{path}: duplicate id")
+        seen.add(source_id)
+        if source.get("enabled") is True:
+            enabled += 1
+        check = source.get("check") if isinstance(source.get("check"), dict) else {}
+        book = source.get("book") if isinstance(source.get("book"), dict) else {}
+        errors.extend(check_method_block(path, "check", check, source_side=True))
+        errors.extend(check_method_block(path, "book", book, source_side=False))
+    if enabled < 1:
+        errors.append(f"{display}: at least one inventory source must be enabled")
+    return errors
+
+
+def check_method_block(path: str, label: str, block: dict, source_side: bool) -> list[str]:
+    errors = []
+    method = block.get("method")
+    url = block.get("url")
+    hints = block.get("hints")
+    if method in {"computer_use", "api"}:
+        if not isinstance(url, str) or not url.startswith(("https://", "http://")):
+            errors.append(f"{path}.{label}: {method} requires an http(s) url")
+    elif url not in (None, ""):
+        if method == "handoff" and isinstance(url, str) and url.startswith(("https://", "http://")):
+            pass
+        elif method == "handoff":
+            errors.append(f"{path}.{label}: handoff url must be http(s) when set")
+        else:
+            errors.append(f"{path}.{label}: url is only for computer_use, api, or handoff")
+    if method == "computer_use":
+        if not isinstance(hints, list) or len(hints) < 1:
+            errors.append(f"{path}.{label}: computer_use requires at least one hint")
+    if method == "api" and block.get("auth") not in {"connector", "none"}:
+        errors.append(f"{path}.{label}: api auth must be connector or none")
+    if method != "api" and "auth" in block:
+        errors.append(f"{path}.{label}: auth is only valid for api")
+    if method == "google_calendar":
+        calendar_id = block.get("calendar_id")
+        if not isinstance(calendar_id, str) or len(calendar_id) < 3:
+            errors.append(f"{path}.{label}: google_calendar requires calendar_id")
+    elif "calendar_id" in block:
+        errors.append(f"{path}.{label}: calendar_id is only valid for google_calendar")
+    if not source_side and method == "google_calendar":
+        if block.get("include_contact_in_event") not in {False, None}:
+            errors.append(f"{path}.book: include_contact_in_event must stay false in phase 1")
+        if "event_visibility" in block and block.get("event_visibility") not in {"private", "default"}:
+            errors.append(f"{path}.book: bad event_visibility")
+    if not source_side and method != "google_calendar":
+        for key in ("event_visibility", "include_contact_in_event"):
+            if key in block:
+                errors.append(f"{path}.book: {key} is only valid for google_calendar")
+    if source_side and method == "owner" and not hints:
+        errors.append(f"{path}.check: owner method requires a hint that says not to invent availability")
+    return errors
+
+
+def check_faq(display: str, faq: dict, customers: list, locales: set[str]) -> list[str]:
+    errors = []
+    if faq.get("unknown_policy") != "escalate":
+        errors.append(f"{display}: faq.unknown_policy must be escalate")
+    items = faq.get("items")
+    found = set()
+    if isinstance(items, list):
+        for index, item in enumerate(items):
+            if not isinstance(item, dict):
+                continue
+            item_id = item.get("id")
+            if item_id in found:
+                errors.append(f"{display}/faq.yaml items[{index}]: duplicate id")
+            found.add(item_id)
+            errors.extend(check_locale_map(item.get("answer"), customers, locales, f"{display}/faq.yaml items[{index}].answer"))
+    for item_id in REQUIRED_FAQ_IDS:
+        if item_id not in found:
+            errors.append(f"{display}: faq is missing required id {item_id}")
+    return errors
+
+
+def check_handoff(display: str, handoff: dict, needed_locales: list, catalog: set[str]) -> list[str]:
+    errors = []
+    hours = handoff.get("hours") if isinstance(handoff.get("hours"), dict) else {}
+    errors.extend(
+        check_locale_map(
+            hours.get("outside_hours_expectation"),
+            needed_locales,
+            catalog,
+            f"{display}/handoff.yaml outside_hours_expectation",
+        )
+    )
+    commands = handoff.get("owner_commands")
+    if isinstance(commands, dict):
+        for name, token in OWNER_COMMAND_TOKENS.items():
+            values = commands.get(name)
+            if isinstance(values, list) and token not in values:
+                errors.append(f"{display}: owner command {name} must include {token}")
+    channels = handoff.get("channels")
+    if isinstance(channels, list):
+        for index, channel in enumerate(channels):
+            if not isinstance(channel, dict):
+                continue
+            target = channel.get("target")
+            kind = channel.get("type")
+            path = f"{display}/handoff.yaml channels[{index}]"
+            if kind == "x_dm" and (not isinstance(target, str) or HANDLE_RE.fullmatch(target) is None):
+                errors.append(f"{path}: x_dm target must be an @handle")
+            if kind == "email" and (not isinstance(target, str) or re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", target) is None):
+                errors.append(f"{path}: email target is not an email address")
+            if kind == "phone" and (not isinstance(target, str) or re.fullmatch(r"\+[0-9][0-9 .()-]{6,20}", target) is None):
+                errors.append(f"{path}: phone target must be an international number, quoted")
+    return errors
+
+
+def validate_data(display, workspace, data_dir, business, inventory, catalog) -> list[str]:
+    errors = []
+    data_rel = str(business.get("data_dir", ""))
+    if not isinstance(data_rel, str) or not data_rel or data_rel.startswith("/") or ".." in Path(data_rel).parts:
+        errors.append(f"{display}: data_dir must be a relative path inside the workspace")
+        return errors
+    fixture = business.get("fixture")
+    bookings = load_named_yaml(data_dir / "bookings", display, errors)
+    conversations = load_named_yaml(data_dir / "conversations", display, errors)
+    checks = load_named_yaml(data_dir / "checks", display, errors)
+    if fixture == "template" and (bookings or conversations or checks):
+        errors.append(f"{display}: the blank template must not contain sample bookings or conversations")
+    if fixture == "example":
+        if not bookings or not conversations or not checks:
+            errors.append(f"{display}: example must include a sample booking, conversation, and availability check")
+        for folder in ("routines.yaml", "audit.jsonl", "setup-status.yaml"):
+            if not (data_dir / folder).is_file():
+                errors.append(f"{display}: example missing data/{folder}")
+    booking_schema = load_schema("booking.schema.json")
+    conversation_schema = load_schema("conversation.schema.json")
+    check_schema = load_schema("availability-check.schema.json")
+    offerings = {item.get("id"): item for item in inventory.get("offerings") or [] if isinstance(item, dict)}
+    sources = {item.get("id"): item for item in inventory.get("sources") or [] if isinstance(item, dict)}
+    for path, booking in bookings.items():
+        rel = f"{display}/{path.relative_to(workspace)}"
+        errors.extend(validate_instance(booking, booking_schema, rel))
+        errors.extend(find_forbidden(booking, rel))
+        errors.extend(check_booking(rel, path, booking, business, inventory, offerings, sources))
+    for path, conversation in conversations.items():
+        rel = f"{display}/{path.relative_to(workspace)}"
+        errors.extend(validate_instance(conversation, conversation_schema, rel))
+        errors.extend(find_forbidden(conversation, rel))
+        errors.extend(check_conversation(rel, path, conversation, business, bookings, catalog))
+    for path, check in checks.items():
+        rel = f"{display}/{path.relative_to(workspace)}"
+        errors.extend(validate_instance(check, check_schema, rel))
+        errors.extend(find_forbidden(check, rel))
+        errors.extend(check_availability_file(rel, path, check, offerings, sources, business, fixture))
+    routines_path = data_dir / "routines.yaml"
+    routines = None
+    if routines_path.is_file():
+        try:
+            routines = load_yaml(str(routines_path))
+        except YamlError as exc:
+            errors.append(str(exc))
+        else:
+            rel = f"{display}/data/routines.yaml"
+            errors.extend(validate_instance(routines, load_schema("routines.schema.json"), rel))
+            errors.extend(find_forbidden(routines, rel))
+            errors.extend(check_routines(rel, routines, bookings, business, fixture))
+    status_path = data_dir / "setup-status.yaml"
+    if status_path.is_file():
+        try:
+            status = load_yaml(str(status_path))
+        except YamlError as exc:
+            errors.append(str(exc))
+        else:
+            rel = f"{display}/data/setup-status.yaml"
+            errors.extend(validate_instance(status, load_schema("setup-status.schema.json"), rel))
+            errors.extend(check_setup_status(rel, status, business))
+    audit_path = data_dir / "audit.jsonl"
+    if audit_path.is_file():
+        errors.extend(check_audit(f"{display}/data/audit.jsonl", audit_path, bookings, conversations, fixture))
+    errors.extend(check_overlaps(display, bookings, offerings))
+    return errors
+
+
+def load_named_yaml(directory: Path, display: str, errors: list[str]) -> dict[Path, dict]:
+    found: dict[Path, dict] = {}
+    if not directory.exists():
+        return found
+    for path in sorted(directory.glob("*.yaml")):
+        try:
+            document = load_yaml(str(path))
+        except YamlError as exc:
+            errors.append(f"{display}: {exc}")
+            continue
+        if isinstance(document, dict):
+            found[path] = document
+        else:
+            errors.append(f"{display}: {path.name} must be a mapping")
+    return found
+
+
+def check_booking(rel, path, booking, business, inventory, offerings, sources) -> list[str]:
+    if not isinstance(booking, dict):
+        return []
+    errors = []
+    if path.stem != booking.get("id"):
+        errors.append(f"{rel}: id must match the filename")
+    if not re.fullmatch(r"BK-[0-9]{4}-[0-9]{4}", path.stem):
+        errors.append(f"{rel}: filename must look like BK-YYYY-NNNN.yaml")
+    offering = offerings.get(booking.get("offering_id"))
+    if offering is None:
+        errors.append(f"{rel}: unknown offering_id")
+    if booking.get("source_id") not in sources:
+        errors.append(f"{rel}: unknown source_id")
+    slot = booking.get("slot") if isinstance(booking.get("slot"), dict) else {}
+    if slot.get("timezone") != business.get("timezone"):
+        errors.append(f"{rel}: slot timezone must match the business")
+    if isinstance(offering, dict) and valid_date(str(slot.get("date"))) and TIME_RE.fullmatch(str(slot.get("start") or "")):
+        expected_end = add_minutes(slot["start"], offering["duration_minutes"])
+        if expected_end is None:
+            errors.append(f"{rel}: slot crosses midnight; phase 1 keeps a visit inside one local day")
+        elif slot.get("end") != expected_end:
+            errors.append(f"{rel}: slot.end must be start plus duration_minutes ({expected_end})")
+        if not slot_fits(slot, offering, inventory.get("hours") or {}):
+            errors.append(f"{rel}: slot does not fit the configured open hours")
+        party = booking.get("party_size")
+        if isinstance(party, int) and not (offering["party_size_min"] <= party <= offering["party_size_max"]):
+            errors.append(f"{rel}: party_size is outside the offering range")
+    approval_required = (business.get("safety") or {}).get("require_owner_approval_before_external_booking")
+    approval = booking.get("owner_approval") if isinstance(booking.get("owner_approval"), dict) else {}
+    if approval_required is True and approval.get("required") is not True:
+        errors.append(f"{rel}: owner approval is required by business safety settings")
+    status = booking.get("status")
+    if status == "confirmed" and approval.get("required") is True and approval.get("status") != "approved":
+        errors.append(f"{rel}: a confirmed booking needs owner_approval.status approved")
+    if status == "pending_owner" and approval.get("status") != "pending":
+        errors.append(f"{rel}: pending_owner bookings need owner_approval.status pending")
+    if status == "no_show" and (booking.get("arrival") or {}).get("status") != "no_show":
+        errors.append(f"{rel}: no_show status requires arrival.status no_show")
+    reminders = booking.get("reminders") or []
+    if status in {"held_local", "pending_owner", "failed"} and reminders:
+        errors.append(f"{rel}: reminders start only after the booking is confirmed")
+    if status == "confirmed":
+        offsets = (business.get("reminders") or {}).get("offsets_before") or []
+        found = [item.get("offset_before") for item in reminders if isinstance(item, dict)]
+        if found != offsets and sorted(found) != sorted(offsets):
+            errors.append(f"{rel}: confirmed booking reminders must cover {offsets}")
+    if business.get("fixture") == "example" and booking.get("fictional_sample") is not True:
+        errors.append(f"{rel}: example records must set fictional_sample true")
+    if business.get("fixture") == "owner" and booking.get("fictional_sample") is True:
+        errors.append(f"{rel}: an owner workspace cannot keep fictional_sample records")
+    contact = booking.get("contact")
+    if isinstance(contact, str) and CARD_RE.search(contact):
+        errors.append(f"{rel}: contact looks like a card number")
+    return errors
+
+
+def add_minutes(start: str, duration: int) -> str | None:
+    total = minutes(start) + duration
+    if total >= 24 * 60:
+        return None
+    return f"{total // 60:02d}:{total % 60:02d}"
+
+
+def slot_fits(slot: dict, offering: dict, hours: dict) -> bool:
+    if not valid_date(slot.get("date", "")):
+        return False
+    day = WEEKDAYS[datetime.strptime(slot["date"], "%Y-%m-%d").weekday()]
+    ranges = (hours.get("weekly") or {}).get(day) or []
+    if slot["date"] in (hours.get("closed_dates") or []):
+        return False
+    start_m = minutes(slot["start"])
+    end_m = minutes(slot["end"])
+    grid = hours.get("slot_grid_minutes", 30)
+    if isinstance(grid, int) and start_m % grid != 0:
+        return False
+    for raw in ranges:
+        if not isinstance(raw, str) or "-" not in raw:
+            continue
+        open_at, close_at = raw.split("-", 1)
+        if minutes(open_at) <= start_m and end_m <= minutes(close_at):
+            return True
+    return False
+
+
+def check_conversation(rel, path, conversation, business, bookings, catalog) -> list[str]:
+    if not isinstance(conversation, dict):
+        return []
+    errors = []
+    customer = conversation.get("customer") if isinstance(conversation.get("customer"), dict) else {}
+    user_id = customer.get("x_user_id")
+    if path.stem != f"x_{user_id}":
+        errors.append(f"{rel}: filename must be x_<x_user_id>.yaml")
+    if conversation.get("conversation_id") != f"x:{user_id}":
+        errors.append(f"{rel}: conversation_id must be x:<x_user_id>")
+    languages = (business.get("languages") or {}).get("customers") or []
+    for field in ("detected_language", "preferred_language"):
+        value = conversation.get(field)
+        if value not in languages and value not in ("", None):
+            errors.append(f"{rel}: {field} {value} is not an enabled customer language")
+    state = conversation.get("state")
+    paused = conversation.get("ai_paused")
+    if state == "human_paused" and paused is not True:
+        errors.append(f"{rel}: human_paused requires ai_paused true")
+    if state != "human_paused" and paused is True:
+        errors.append(f"{rel}: ai_paused is only for human_paused")
+    if paused is True and not str(conversation.get("paused_reason") or "").strip():
+        errors.append(f"{rel}: paused_reason is required while AI is paused")
+    if state != "new" and conversation.get("disclosure_sent") is not True:
+        errors.append(f"{rel}: disclosure_sent must be true once the conversation leaves new")
+    history = conversation.get("history") if isinstance(conversation.get("history"), list) else []
+    seen = set()
+    previous = None
+    assistant_seen = False
+    for index, item in enumerate(history):
+        if not isinstance(item, dict):
+            continue
+        if item.get("id") in seen:
+            errors.append(f"{rel}: duplicate history id {item.get('id')}")
+        seen.add(item.get("id"))
+        when = item.get("at")
+        if isinstance(when, str) and valid_timestamp(when):
+            current = datetime.fromisoformat(when)
+            if previous is not None and current < previous:
+                errors.append(f"{rel}: history is out of time order at {item.get('id')}")
+            previous = current
+        if item.get("role") == "assistant" and not assistant_seen:
+            assistant_seen = True
+            errors.extend(check_first_disclosure(rel, item.get("text"), conversation, catalog))
+    if conversation.get("disclosure_sent") is True and not assistant_seen:
+        errors.append(f"{rel}: disclosure_sent true requires an assistant message in history")
+    last_inbound = conversation.get("last_inbound_message_id")
+    inbound_ids = [item.get("id") for item in history if isinstance(item, dict) and item.get("role") == "customer"]
+    if last_inbound not in inbound_ids:
+        errors.append(f"{rel}: last_inbound_message_id must be a customer message id")
+    active = conversation.get("active_booking_id")
+    if active not in ("", None):
+        known = {document.get("id") for document in bookings.values() if isinstance(document, dict)}
+        if active not in known:
+            errors.append(f"{rel}: active_booking_id does not match a booking file")
+    if business.get("fixture") == "example" and conversation.get("fictional_sample") is not True:
+        errors.append(f"{rel}: example conversation must set fictional_sample true")
+    return errors
+
+
+def check_first_disclosure(rel: str, text: object, conversation: dict, catalog: dict) -> list[str]:
+    if not isinstance(text, str):
+        return []
+    locale = conversation.get("preferred_language") or conversation.get("detected_language")
+    bucket = catalog.get("bodies", {}).get(locale) or {}
+    disclosure = bucket.get("ai_disclosure")
+    choice = bucket.get("ai_or_human")
+    if not isinstance(disclosure, str) or not isinstance(choice, str):
+        return [f"{rel}: cannot check disclosure because locale {locale} has no catalog"]
+    errors = []
+    stripped = text.lstrip()
+    if not stripped.startswith(disclosure.strip()):
+        errors.append(f"{rel}: the first assistant message must start with ai_disclosure")
+    elif choice.strip() not in text or text.find(choice.strip()) < text.find(disclosure.strip()):
+        errors.append(f"{rel}: the first assistant message must include ai_or_human after the disclosure")
+    return errors
+
+
+def check_availability_file(rel, path, check, offerings, sources, business, fixture) -> list[str]:
+    if not isinstance(check, dict):
+        return []
+    errors = []
+    if path.stem != check.get("id"):
+        errors.append(f"{rel}: id must match the filename")
+    if not re.fullmatch(r"CHK-[0-9]{8}-[0-9]{4}", path.stem):
+        errors.append(f"{rel}: filename must look like CHK-YYYYMMDD-NNNN.yaml")
+    if check.get("offering_id") not in offerings:
+        errors.append(f"{rel}: unknown offering")
+    source = sources.get(check.get("source_id"))
+    if source is None:
+        errors.append(f"{rel}: unknown source")
+    elif isinstance(source, dict) and check.get("method") != (source.get("check") or {}).get("method"):
+        errors.append(f"{rel}: method does not match the source check method")
+    if check.get("slot", {}).get("timezone") != business.get("timezone"):
+        errors.append(f"{rel}: check timezone must match the business")
+    if fixture == "example":
+        evidence = check.get("evidence", "")
+        if not isinstance(evidence, str) or "fictional" not in evidence.lower():
+            errors.append(f"{rel}: example evidence must say it is fictional")
+    return errors
+
+
+def check_routines(rel, routines, bookings, business, fixture) -> list[str]:
+    if not isinstance(routines, dict):
+        return []
+    errors = []
+    if fixture == "example" and routines.get("fictional_sample") is not True:
+        errors.append(f"{rel}: example routine ledger must set fictional_sample true")
+    items = routines.get("items") if isinstance(routines.get("items"), list) else []
+    by_booking: dict[str, list[dict]] = {}
+    seen = set()
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            continue
+        if item.get("id") in seen:
+            errors.append(f"{rel}: duplicate routine id {item.get('id')}")
+        seen.add(item.get("id"))
+        if item.get("timezone") != business.get("timezone"):
+            errors.append(f"{rel}: routine {item.get('id')} timezone mismatch")
+        run_at = item.get("run_at_local")
+        if isinstance(run_at, str) and CIVIL_RE.fullmatch(run_at) and not valid_civil(run_at):
+            errors.append(f"{rel}: routine {item.get('id')} run_at_local is not a real local time")
+        kind = item.get("kind")
+        if kind == "no_show_sweep":
+            if item.get("repeat") != "daily":
+                errors.append(f"{rel}: no-show sweep must repeat daily")
+            expected = (business.get("reminders") or {}).get("no_show_sweep_local_time")
+            if isinstance(run_at, str) and isinstance(expected, str) and not run_at.endswith(f"T{expected}:00"):
+                errors.append(f"{rel}: no-show sweep must run at {expected}")
+            continue
+        if kind != "reminder":
+            continue
+        booking = next((document for document in bookings.values() if document.get("id") == item.get("booking_id")), None)
+        if booking is None:
+            errors.append(f"{rel}: routine {item.get('id')} points at a missing booking")
+            continue
+        by_booking.setdefault(booking["id"], []).append(item)
+        slot = booking.get("slot") or {}
+        if item.get("offset_before") and valid_date(str(slot.get("date"))) and TIME_RE.fullmatch(str(slot.get("start") or "")):
+            expected_run = subtract_offset(slot["date"], slot["start"], item["offset_before"])
+            if expected_run is not None and item.get("run_at_local") != expected_run:
+                errors.append(
+                    f"{rel}: routine {item.get('id')} must run at {expected_run} for offset {item.get('offset_before')}"
+                )
+        reminder = next(
+            (
+                entry
+                for entry in booking.get("reminders") or []
+                if isinstance(entry, dict) and entry.get("routine_id") == item.get("id")
+            ),
+            None,
+        )
+        if reminder is None:
+            errors.append(f"{rel}: booking has no reminder pointing at routine {item.get('id')}")
+        else:
+            allowed = REMINDER_STATUS_FOR_ROUTINE.get(item.get("status"), set())
+            if reminder.get("status") not in allowed:
+                errors.append(f"{rel}: reminder status does not match routine {item.get('id')}")
+            if reminder.get("offset_before") != item.get("offset_before"):
+                errors.append(f"{rel}: reminder offset does not match routine {item.get('id')}")
+    return errors
+
+
+def valid_civil(value: str) -> bool:
+    try:
+        datetime.strptime(value, "%Y-%m-%dT%H:%M:%S")
+    except ValueError:
+        return False
+    return True
+
+
+def subtract_offset(date_s: str, time_s: str, offset: str) -> str | None:
+    match = OFFSET_RE.fullmatch(offset or "")
+    if match is None:
+        return None
+    amount = int(match.group(1))
+    unit = match.group(2)
+    delta = {"m": timedelta(minutes=amount), "h": timedelta(hours=amount), "d": timedelta(days=amount)}[unit]
+    start = datetime.strptime(f"{date_s}T{time_s}:00", "%Y-%m-%dT%H:%M:%S")
+    return (start - delta).strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def check_setup_status(rel: str, status: object, business: dict) -> list[str]:
+    if not isinstance(status, dict):
+        return []
+    errors = []
+    gates = status.get("gates") if isinstance(status.get("gates"), dict) else {}
+    if business.get("mode") == "live":
+        for gate in ("safety_ack", "validator", "go_live", "x_connector"):
+            if gates.get(gate) != "done":
+                errors.append(f"{rel}: live workspace needs {gate} done")
+    connected = (business.get("x") or {}).get("connected")
+    if connected is True and gates.get("x_connector") != "done":
+        errors.append(f"{rel}: x.connected true requires the x_connector gate done")
+    if connected is False and gates.get("x_connector") == "done":
+        errors.append(f"{rel}: x_connector cannot be done while x.connected is false")
+    recorded = (business.get("safety_ack") or {}).get("recorded")
+    if recorded is True and gates.get("safety_ack") != "done":
+        errors.append(f"{rel}: safety acknowledgement is recorded but the gate is not done")
+    if recorded is False and gates.get("safety_ack") == "done":
+        errors.append(f"{rel}: safety_ack gate cannot be done before the phrase is recorded")
+    approved = (business.get("go_live") or {}).get("approved")
+    if approved is True and gates.get("go_live") != "done":
+        errors.append(f"{rel}: go_live approved but the gate is not done")
+    if approved is False and gates.get("go_live") == "done":
+        errors.append(f"{rel}: go_live gate cannot be done before YES GO LIVE")
+    return errors
+
+
+def check_audit(rel: str, path: Path, bookings: dict, conversations: dict, fixture: object) -> list[str]:
+    errors = []
+    booking_ids = {document.get("id") for document in bookings.values()}
+    conversation_ids = {document.get("conversation_id") for document in conversations.values()}
+    lines = path.read_text(encoding="utf-8").splitlines()
+    if fixture == "example" and not any(line.strip() for line in lines):
+        errors.append(f"{rel}: example audit log is empty")
+    for number, line in enumerate(lines, start=1):
+        if not line.strip():
+            continue
+        try:
+            item = json.loads(line)
+        except json.JSONDecodeError as exc:
+            errors.append(f"{rel}:{number}: {exc}")
+            continue
+        if not isinstance(item, dict):
+            errors.append(f"{rel}:{number}: must be an object")
+            continue
+        extra = set(item) - AUDIT_KEYS
+        if extra:
+            errors.append(f"{rel}:{number}: unsupported fields {sorted(extra)}")
+        if item.get("actor") not in {"agent", "owner", "system"}:
+            errors.append(f"{rel}:{number}: bad actor")
+        if not isinstance(item.get("action"), str) or re.fullmatch(r"[a-z0-9_.]+", item["action"]) is None:
+            errors.append(f"{rel}:{number}: bad action")
+        if not isinstance(item.get("ts"), str) or not valid_timestamp(item["ts"]):
+            errors.append(f"{rel}:{number}: bad ts")
+        if "booking_id" in item and item["booking_id"] not in booking_ids:
+            errors.append(f"{rel}:{number}: unknown booking_id")
+        if "conversation_id" in item and item["conversation_id"] not in conversation_ids:
+            errors.append(f"{rel}:{number}: unknown conversation_id")
+        if fixture == "example" and item.get("sample") is not True:
+            errors.append(f"{rel}:{number}: example audit lines must set sample true")
+        errors.extend(find_forbidden(item, f"{rel}:{number}"))
+    return errors
+
+
+def check_overlaps(display: str, bookings: dict, offerings: dict) -> list[str]:
+    errors = []
+    groups: dict[str, list[tuple[int, int, str]]] = {}
+    blocking = {"held_local", "pending_owner", "confirmed"}
+    for booking in bookings.values():
+        if not isinstance(booking, dict) or booking.get("status") not in blocking:
+            continue
+        offering = offerings.get(booking.get("offering_id"))
+        slot = booking.get("slot") or {}
+        if not isinstance(offering, dict) or not valid_date(str(slot.get("date", ""))) or TIME_RE.fullmatch(str(slot.get("start", ""))) is None:
+            continue
+        if TIME_RE.fullmatch(str(slot.get("end", ""))) is None:
+            continue
+        start_m = minutes(slot["start"])
+        end_m = minutes(slot["end"]) + int(offering.get("buffer_minutes") or 0)
+        stamp = datetime.strptime(slot["date"], "%Y-%m-%d").toordinal() * 24 * 60
+        groups.setdefault(offering.get("resource_id"), []).append((stamp + start_m, stamp + end_m, booking.get("id")))
+    for resource, intervals in groups.items():
+        units = None
+        for offering in offerings.values():
+            if offering.get("resource_id") == resource:
+                units = offering.get("units_available")
+                break
+        if not isinstance(units, int):
+            continue
+        intervals.sort()
+        active: list[tuple[int, str]] = []
+        for start, end, booking_id in intervals:
+            active = [item for item in active if item[0] > start]
+            active.append((end, booking_id))
+            if len(active) > units:
+                ids = ", ".join(item[1] for item in active)
+                errors.append(f"{display}: resource {resource} is overbooked ({ids})")
+    return errors
+
+
+def self_test() -> list[str]:
+    errors = []
+    errors.extend(test_parser())
+    errors.extend(test_schema_and_mutations())
+    return errors
+
+
+def test_parser() -> list[str]:
+    errors = []
+    document = parse_yaml(
+        'name: "a # b: c"\nitems:\n  - id: a\n    note: |\n      こんにちは\n      line\nflag: true\nempty: []\n',
+        name="self-test",
+    )
+    if document["name"] != "a # b: c" or document["items"][0]["note"] != "こんにちは\nline\n" or document["flag"] is not True:
+        errors.append("parser returned an unexpected document")
+    for label, text in (
+        ("tab", "a:\n\tb: 1\n"),
+        ("duplicate", "a: 1\na: 2\n"),
+        ("flow", "a: {b: 1}\n"),
+    ):
+        try:
+            parse_yaml(text, name=label)
+        except YamlError:
+            continue
+        errors.append(f"parser accepted invalid input ({label})")
+    return errors
+
+
+def test_schema_and_mutations() -> list[str]:
+    errors = []
+    schema = {"type": "object", "additionalProperties": False, "required": ["n"], "properties": {"n": {"type": "integer"}}}
+    if not validate_instance({"n": True}, schema, "$"):
+        errors.append("boolean must not satisfy integer")
+    if validate_instance({"n": 1}, schema, "$"):
+        errors.append("valid instance was rejected")
+    example = ROOT / "examples" / "kyoto-kimono"
+    baseline = validate_workspace(example)
+    if baseline:
+        return errors + ["example baseline failed"] + baseline
+    with tempfile.TemporaryDirectory() as tmp:
+        live = Path(tmp) / "live"
+        shutil.copytree(example, live)
+        business = live / "business.yaml"
+        business.write_text(business.read_text(encoding="utf-8").replace("mode: dry_run", "mode: live", 1), encoding="utf-8")
+        live_errors = validate_workspace(live)
+        if not any("mode live" in item for item in live_errors):
+            errors.append("live mode without approval was accepted")
+        owner = Path(tmp) / "owner"
+        shutil.copytree(example, owner)
+        target = owner / "business.yaml"
+        target.write_text(target.read_text(encoding="utf-8").replace("fixture: example", "fixture: owner", 1), encoding="utf-8")
+        owner_errors = validate_workspace(owner)
+        if not any("fictional_sample" in item for item in owner_errors):
+            errors.append("owner fixture accepted fictional sample records")
+        leaked = Path(tmp) / "leaked"
+        shutil.copytree(example, leaked)
+        inventory = leaked / "inventory.yaml"
+        inventory.write_text(
+            inventory.read_text(encoding="utf-8").replace(
+                "https://example.com/kyo-nishiki/availability",
+                "https://example.com/kyo-nishiki/availability?api_key=abc",
+                1,
+            ),
+            encoding="utf-8",
+        )
+        leaked_errors = validate_workspace(leaked)
+        if not any("credential" in item for item in leaked_errors):
+            errors.append("embedded api_key query was accepted")
+        quiet = Path(tmp) / "quiet"
+        shutil.copytree(example, quiet)
+        conversation = quiet / "data" / "conversations" / "x_88001001.yaml"
+        conversation.write_text(
+            conversation.read_text(encoding="utf-8").replace(
+                "This instant reply is generated by AI, not typed by a person.",
+                "Hello, I am the owner.",
+                1,
+            ),
+            encoding="utf-8",
+        )
+        quiet_errors = validate_workspace(quiet)
+        if not any("ai_disclosure" in item for item in quiet_errors):
+            errors.append("a first reply without disclosure was accepted")
+    return errors
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

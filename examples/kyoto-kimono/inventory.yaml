@@ -1,0 +1,101 @@
+schema_version: 1
+local_store_is_source_of_truth: false
+hold_minutes: 20
+hours:
+  timezone: Asia/Tokyo
+  slot_grid_minutes: 30
+  closed_dates:
+    - "2026-01-01"
+    - "2027-01-01"
+  weekly:
+    mon:
+      - "10:00-18:00"
+    tue:
+      - "10:00-18:00"
+    wed: []
+    thu:
+      - "10:00-18:00"
+    fri:
+      - "10:00-18:00"
+    sat:
+      - "10:00-18:00"
+    sun:
+      - "10:00-18:00"
+offerings:
+  - id: kimono-standard
+    name:
+      en: "Standard kimono rental"
+      ja: "着物レンタル（標準）"
+      zh-TW: "和服出租（標準）"
+    unit_kind: rental
+    resource_id: dressing-room
+    units_available: 2
+    duration_minutes: 60
+    buffer_minutes: 30
+    party_size_min: 1
+    party_size_max: 3
+    source_id: shop-booking-page
+    required_customer_fields:
+      - date
+      - time
+      - party_size
+      - name
+      - contact
+    optional_customer_fields:
+      - special_requests
+  - id: kimono-photo
+    name:
+      en: "Kimono rental with photo walk"
+      ja: "着物レンタル（散策撮影つき）"
+      zh-TW: "和服出租（含拍照散步）"
+    unit_kind: experience
+    resource_id: photo-slot
+    units_available: 1
+    duration_minutes: 120
+    buffer_minutes: 0
+    party_size_min: 1
+    party_size_max: 4
+    source_id: shop-booking-page
+    required_customer_fields:
+      - date
+      - time
+      - party_size
+      - name
+      - contact
+    optional_customer_fields:
+      - special_requests
+sources:
+  - id: shop-booking-page
+    name: "Sample public reservation page"
+    enabled: true
+    notes: "Fictional page on example.com. Never submit it."
+    check:
+      method: computer_use
+      url: "https://example.com/kyo-nishiki/availability"
+      hints:
+        - "Open the URL and read the grid titled Availability. A time is free only when it is marked Open."
+        - "Full means unavailable. Count Open units. The standard plan has 2. The photo plan has 1. If you cannot count them, return uncertain."
+        - "Do not click Reserve or any payment control during a check."
+        - "If a login wall or captcha appears, stop and ask the owner to sign in on this computer. Never ask for the password."
+    book:
+      method: computer_use
+      url: "https://example.com/kyo-nishiki/reserve"
+      on_failure: handoff
+      hints:
+        - "Submit only after the owner approved this booking id, and only when mode is live."
+        - "Stop immediately if any payment, card, or checkout field appears. Do not type into it."
+        - "Read the confirmation code back from the page. If none is visible, mark the action failed and do not tell the customer it succeeded."
+  - id: owner-calendar
+    name: "Optional Google Calendar"
+    enabled: false
+    notes: "Disabled sample of the calendar shape. Do not create events while this is off."
+    check:
+      method: google_calendar
+      calendar_id: "kyo-nishiki-example@example.com"
+      hints:
+        - "Busy time on this calendar means the slot is unavailable."
+    book:
+      method: handoff
+      on_failure: handoff
+      hints:
+        - "Do not create an event unless this source is enabled and the owner approved it."

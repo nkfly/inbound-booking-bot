@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "message.schema.json",
+  "title": "Customer and owner message catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "locale",
+    "label",
+    "human_request_phrases",
+    "confirm_phrases",
+    "cancel_phrases",
+    "change_phrases",
+    "none_phrases",
+    "keys"
+  ],
+  "properties": {
+    "locale": {"type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$"},
+    "label": {"type": "string", "minLength": 1},
+    "human_request_phrases": {"$ref": "#/$defs/phrases"},
+    "confirm_phrases": {"$ref": "#/$defs/phrases"},
+    "cancel_phrases": {"$ref": "#/$defs/phrases"},
+    "change_phrases": {"$ref": "#/$defs/phrases"},
+    "none_phrases": {"$ref": "#/$defs/phrases"},
+    "keys": {
+      "type": "object",
+      "additionalProperties": {"type": "string", "minLength": 1}
+    }
+  },
+  "$defs": {
+    "phrases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1}
+    }
+  }
+}

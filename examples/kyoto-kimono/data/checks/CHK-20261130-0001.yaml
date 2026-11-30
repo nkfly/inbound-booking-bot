@@ -1,0 +1,16 @@
+schema_version: 1
+id: CHK-20261130-0001
+at: "2026-11-30T11:58:00+09:00"
+source_id: shop-booking-page
+method: computer_use
+url: "https://example.com/kyo-nishiki/availability"
+offering_id: kimono-standard
+slot:
+  date: "2026-12-15"
+  start: "14:00"
+  timezone: Asia/Tokyo
+party_size: 2
+result: available
+evidence: "Fictional sample. The page heading was Availability and 14:00 on 2026-12-15 was marked Open. No reserve control was clicked."
+screenshot_ref: ""
+alternatives: []

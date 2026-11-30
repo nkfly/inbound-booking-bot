@@ -1,0 +1,38 @@
+schema_version: 1
+fictional_sample: true
+items:
+  - id: BK-2026-0001-24h
+    kind: reminder
+    booking_id: BK-2026-0001
+    offset_before: 24h
+    run_at_local: "2026-12-14T14:00:00"
+    timezone: Asia/Tokyo
+    status: scheduled
+    repeat: none
+    grok_routine_ref: ""
+    instruction: |
+      Fictional dry_run sample. Do not send an X message and do not touch a website.
+      If this workspace is ever live and BK-2026-0001 is still confirmed, send the reminder template in the customer language by direct message, then mark this routine sent.
+      If the customer does not reply, notify the owner and do not cancel automatically.
+  - id: BK-2026-0001-2h
+    kind: reminder
+    booking_id: BK-2026-0001
+    offset_before: 2h
+    run_at_local: "2026-12-15T12:00:00"
+    timezone: Asia/Tokyo
+    status: scheduled
+    repeat: none
+    grok_routine_ref: ""
+    instruction: |
+      Fictional dry_run sample for the two-hour reminder of BK-2026-0001. Do not send a message from this example workspace.
+      A live routine would send the reminder template by direct message only when the booking is still confirmed.
+  - id: daily-no-show-sweep
+    kind: no_show_sweep
+    run_at_local: "2026-12-01T21:00:00"
+    timezone: Asia/Tokyo
+    status: scheduled
+    repeat: daily
+    grok_routine_ref: ""
+    instruction: |
+      Fictional dry_run sample. Do not message anyone.
+      A live daily sweep marks a confirmed booking as a no-show only after the slot end plus the configured grace, when arrival is still unknown, then notifies the owner and the customer with the no-show template. It never charges a fee.

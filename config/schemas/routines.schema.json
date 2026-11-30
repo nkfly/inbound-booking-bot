@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "routines.schema.json",
+  "title": "Scheduled routine ledger",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "items"],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "fictional_sample": {"type": "boolean"},
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "timezone", "run_at_local", "status", "repeat", "instruction"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
+          "kind": {"type": "string", "enum": ["reminder", "no_show_sweep"]},
+          "booking_id": {"type": "string"},
+          "offset_before": {"type": "string", "pattern": "^[1-9][0-9]*(m|h|d)$"},
+          "run_at_local": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$"
+          },
+          "timezone": {"type": "string", "minLength": 1},
+          "status": {"type": "string", "enum": ["scheduled", "sent", "skipped", "cancelled", "failed"]},
+          "repeat": {"type": "string", "enum": ["none", "daily"]},
+          "grok_routine_ref": {"type": "string"},
+          "instruction": {"type": "string", "minLength": 40}
+        }
+      }
+    }
+  }
+}
