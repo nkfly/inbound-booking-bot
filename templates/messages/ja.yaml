@@ -18,15 +18,18 @@ change_phrases:
 none_phrases:
   - "NONE"
   - "なし"
+stop_phrases:
+  - "STOP"
+  - "停止"
+  - "配信停止"
+  - "メッセージ不要"
 keys:
   ai_disclosure: |
-    この即時返信はAIが作成したもので、担当者が手入力したものではありません。
+    こちらは店舗のAIアシスタントです。このメッセージはAIが作成したもので、担当者が手入力したものではありません。
   ai_or_human: |
-    このままAIと質問や予約を続けることも、担当者の返信を待っていただくこともできます。担当者を希望する場合は「担当者希望」または HUMAN と送ってください。
+    このままAIと質問や予約を続けることも、担当者の返信を待っていただくこともできます。担当者を希望する場合は「担当者希望」または HUMAN と送ってください。このアカウントからの自動メッセージが不要な場合は STOP と送ってください。
   language_fallback: |
     対応できる言語は {languages} です。ご希望が分かるまで {default_language} で返信します。使いたい言語を返信してください。
-  ask_keep_pii_in_dm: |
-    お名前や連絡先を公開の場に残さないため、予約の続きはダイレクトメッセージで伺います。このアカウントへDMを送ってください。
   faq_unknown: |
     店舗の案内にその回答がないため、推測ではお答えできません。担当者に確認できます。「担当者希望」または HUMAN と送っていただくこともできます。
   clarify_intent: |
@@ -52,12 +55,14 @@ keys:
     {offering} は {date} {time}（{timezone}）、{party_size} 名で空いているようです。まだ予約は成立していません。
   unavailable: |
     その時間は空きがありません。近い候補は次のとおりです。{alternatives}。いずれも都合が悪ければ、別の日付を教えてください。
+  unavailable_no_alternatives: |
+    その時間は空きがなく、同じ日にほかの空き時間も見当たりませんでした。別の日付か時刻を教えていただければ確認します。
   availability_uncertain: |
     空き状況を確実に読み取れなかったため、予約は入れていません。店舗に確認します。「担当者希望」または HUMAN と送れば担当者を待てます。
   confirm_details: |
     次の内容で予約を依頼してよいか確認してください。よければ YES、変更があればその内容を返信してください。
     {summary}
-    YES の返信と店舗の確定があるまで、予約は成立しません。
+    YES の返信と店舗の確定があるまで、予約は成立しません。確定した場合は、来店前のリマインドをこのチャットでお送りします。不要な場合はいつでも STOP と送ってください。
   need_explicit_yes: |
     この内容でよければ YES と返信してください。変更がある場合は、その内容を書いてください。
   booking_pending_owner: |
@@ -69,6 +74,8 @@ keys:
     キャンセルする場合は CANCEL {booking_id} と返信してください。
   booking_failed: |
     予約ページでの手続きを完了できなかったため、この予約は確定していません。店舗に連絡済みです。受付番号は {booking_id} です。
+  booking_rejected: |
+    店舗がこの予約をお受けできなかったため、予約は成立していません。受付番号は {booking_id} です。別の日時を確認する場合はお知らせください。担当者を希望する場合は「担当者希望」または HUMAN と送ってください。
   slot_taken: |
     確認の直前にその時間が埋まったため、予約は入れていません。ほかの候補は次のとおりです。{alternatives}
   handoff_ack: |
@@ -78,8 +85,9 @@ keys:
   handoff_wait_outside: |
     現在は担当者が返信する時間の外です。{expectation}
   reminder: |
-    店舗からの確認です（AIが送信）。{offering}、{date} {time}（{timezone}）。受付番号 {booking_id}。場所は {place} です。
-    来店できる場合は YES、キャンセルする場合は CANCEL {booking_id} と返信してください。
+    店舗からの確認です（AIが送信）。{offering}、{date} {time}（{timezone}）。受付番号 {booking_id}。
+    場所：{place}
+    来店できる場合は YES、キャンセルする場合は CANCEL {booking_id} と返信してください。リマインドが不要な場合は STOP と送ってください。
   cancel_received: |
     {booking_id} のキャンセルを受け付け、店舗に伝えました。外部の予約サイトに残っている場合は、店舗が取り消します。この来店は確定予約として扱わないでください。
   cancel_which: |
@@ -96,6 +104,8 @@ keys:
     来店の確認をありがとうございます。お待ちしています。受付番号 {booking_id}。
   thanks_on_site: |
     到着の連絡をありがとうございます。店舗に伝えます。受付番号 {booking_id}。
+  relayed_to_owner: |
+    ありがとうございます。店舗に伝えました。予約内容の変更は、私からはできません。
   booking_status: |
     記録にある予約は次のとおりです。状態は {status}、受付番号は {booking_id} です。
     {summary}
@@ -105,13 +115,40 @@ keys:
     {date} は休業日です。営業日は {open_days} です。
   customer_cannot_approve: |
     予約の承認、見送り、外部サイトの取消ができるのは店舗側だけです。今のメッセージは店舗の決定としては扱っていません。
+  public_reply: |
+    店舗のAIアシスタントによる自動返信です。個人情報を守るため、続きはこのアカウントへのDMでお願いします。ここにお名前や連絡先は書かないでください。
+  opt_out_ack: |
+    承知しました。このアカウントから自動メッセージは今後お送りしません。すでにあるご予約は変わらず、必要な場合は店主から直接ご連絡することがあります。またメッセージを送っていただければ、AIアシスタントがお答えします。
+  scam_warning: |
+    ご注意ください。この店舗の公式Xアカウントは {handle} だけです。メッセージでパスワード、ログインや認証のコード、カード番号、暗証番号、ギフトカード、暗号資産での支払いを求めることはありません。ほかのアカウントが当店を名乗ったり、これらを求めたりした場合は、返信や支払いをせず、Xに報告してください。
+  media_not_supported: |
+    このチャットでは写真、動画、音声、ファイルを確認できません。ご用件を文字で書いていただくか、担当者を待つ場合は「担当者希望」または HUMAN と送ってください。
+  link_not_opened: |
+    安全のため、このチャットで送られたリンクは開きません。内容を文字で書いてください。
+  delayed_reply: |
+    返信が遅くなり申し訳ありません。メッセージの処理が遅れていました。
+  privacy_note: |
+    お名前と連絡先は、このご予約の対応にだけ使います。プライバシーポリシー: {privacy_url}
+  x_profile_bio: |
+    店舗公式アカウント。DMにはAIアシスタントが返信します。担当者希望の方は HUMAN と送ってください。運営: {managing_handle}
   owner_handoff: |
     お客様が担当者を希望しています。
     会話: {conversation_id}
     お客様: {handle}
     言語: {language}
     概要: {summary}
-    このスレッドのAI返信は止めています。戻すときは、オーナーとの会話で RELEASE {conversation_id} と送ってください。
+    このスレッドのAI返信は止めています。Xアプリでお客様に直接返信できます。戻すときは、オーナーとの会話で RELEASE {conversation_id} と送ってください。
+  owner_flagged_thread: |
+    あるスレッドへの返信を止め、最後のメッセージには答えていません。
+    会話: {conversation_id}
+    お客様: {handle}
+    理由: {reason}
+    このスレッドには今後何も送りません。アカウントのブロックや報告はしていません。必要ならXアプリで行ってください。AIの返信を再開するときは RELEASE {conversation_id} と送ってください。
+  owner_relay: |
+    お客様から、店舗が見ておくべき連絡がありました。このスレッドのAI返信は続けています。
+    会話: {conversation_id}
+    お客様: {handle}
+    {summary}
   owner_approval_request: |
     外部サイトへの予約操作の承認依頼です。
     受付番号: {booking_id}
@@ -119,6 +156,9 @@ keys:
     承認は APPROVE {booking_id}、見送りは REJECT {booking_id} と送ってください。外部サイトにはまだ送信していません。
   owner_booking_confirmed: |
     予約 {booking_id} を確定として記録しました。
+    {summary}
+  owner_add_to_your_system: |
+    この予約元には私から書き込めません。ほかの人がその時間を取らないよう、{booking_id} をご自身の予約管理に今すぐ入力してください。外部サイトには触れていません。
     {summary}
   owner_customer_cancelled: |
     お客様が {booking_id} をキャンセルしました。
@@ -128,6 +168,9 @@ keys:
     {summary}
   owner_no_show: |
     {booking_id} を無断キャンセルとして記録しました。代金の請求はしていません。
+    {summary}
+  owner_arrival_unmarked: |
+    {booking_id} の来店時間と猶予時間が過ぎましたが、来店記録がありません。ARRIVED {booking_id} または NO-SHOW {booking_id} と送ってください。お客様にはまだ何も伝えていません。
     {summary}
   owner_availability_uncertain: |
     空き確認の結果が不明確だったため、予約は入れていません。予約サイトを直接確認してください。
@@ -139,5 +182,24 @@ keys:
     お客様が到着の連絡をしました。来店記録はまだ更新していません。来店扱いにする場合は ARRIVED {booking_id} と送ってください。
     {summary}
   owner_release_needed: |
-    お客様が {booking_id} をキャンセルしました。外部の予約サイトは、まだ変更していません。サイト上の予約があれば取り消してください。
+    お客様が {booking_id} をキャンセルしました。外部の予約サイトは、まだ変更していません。サイトにこの予約が残っていれば取り消して、RELEASE {booking_id} と送ってください。私がそのサイトで取り消してよい場合は、代わりに APPROVE {booking_id} と送ってください。
     {summary}
+  owner_draft_waiting: |
+    {conversation_id} への返信が {minutes} 分間送信されていません。Botとのチャットで内容を確認するか、Xアプリでお客様に直接返信してください。
+  owner_x_degraded: |
+    Xチャネルの状態: {status}。{until} まで自動返信とリマインドは送りません。{detail}
+  owner_paused_thread_message: |
+    停止中のスレッドに新しいメッセージが届きました。
+    会話: {conversation_id}
+    お客様: {handle}
+    AIは停止したままです。Xアプリで返信するか、AIに戻す場合は RELEASE {conversation_id} と送ってください。
+  owner_unreadable_conversation: |
+    Xの会話を処理できなかったため、返信していません。
+    会話: {conversation_id}
+    お客様: {handle}
+    理由: {reason}
+    Xアプリで確認してください。
+  owner_manual_reply_detected: |
+    {conversation_id} にあなたが直接返信したため、そのスレッドのAI返信を止めました。AIに戻すときは RELEASE {conversation_id} と送ってください。
+  owner_opt_out: |
+    {conversation_id} のお客様が自動メッセージの停止を希望しました。今後このお客様には自動メッセージもリマインドも送りません。予約はそのままです: {booking_ids}。必要ならご自身で連絡してください。

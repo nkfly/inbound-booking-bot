@@ -1,0 +1,182 @@
+schema_version: 1
+fictional_sample: true
+items:
+  - id: daily-sweep
+    kind: no_show_sweep
+    run_at_local: "2026-12-05T21:00:00"
+    timezone: Asia/Tokyo
+    status: scheduled
+    repeat: daily
+    grok_routine_ref: "demo-routine-sweep"
+    instruction: |
+      Fictional sample. Do not message anyone from this example workspace.
+      You are running the inbound-booking-bot daily sweep.
+      Framework: <checkout path>
+      Workspace: <workspace path>/komorebi-hair
+      Read AGENT.md and docs/runtime.md in the framework. If mode is not live, stop.
+      Set held_local bookings past hold.expires_at to expired.
+      For each confirmed booking whose slot.end plus no_show_grace_after_end has passed:
+        arrival arrived: set status completed.
+        arrival unknown and auto_mark_no_show true: follow No-show.
+        arrival unknown otherwise: send owner_arrival_unmarked once, and change nothing.
+      Append audit.jsonl. Do not message a customer except through No-show.
+  - id: x-poll
+    kind: x_poll
+    run_at_local: "2026-11-30T16:50:00"
+    timezone: Asia/Tokyo
+    status: scheduled
+    repeat: interval
+    every_minutes: 10
+    grok_routine_ref: "demo-routine-x-poll"
+    instruction: |
+      Fictional sample. Do not read or send X messages from this example workspace.
+      You are running the inbound-booking-bot X poll.
+      Workspace: <workspace path>/komorebi-hair
+      Read AGENT.md, docs/x-channel.md, and docs/runtime.md. If mode is not live, stop.
+      Follow docs/x-channel.md Inbound discovery exactly: gate on x-sync status and backoff, take the lease, read DMs newest first down to the watermark, read mentions only if public replies are on, reconcile sent drafts, handle new messages oldest first, advance the watermark only past recorded messages, release the lease, and append x.polled.
+      Never use the browser to read or send on X. Never send a second reply to a message that already has one.
+      On a rate limit or restriction, stop, record it in x-sync.yaml, and tell the owner once.
+  - id: BK-2026-0001-24h
+    kind: reminder
+    booking_id: BK-2026-0001
+    offset_before: 24h
+    run_at_local: "2026-12-02T15:00:00"
+    timezone: Asia/Tokyo
+    status: sent
+    repeat: none
+    grok_routine_ref: "demo-routine-0001-24h"
+    instruction: |
+      Fictional sample. Do not send an X message from this example workspace.
+      You are running an inbound-booking-bot reminder.
+      Framework: <checkout path>
+      Workspace: <workspace path>/komorebi-hair
+      Booking: BK-2026-0001
+      Offset: 24h
+      Read AGENT.md, docs/runtime.md, and docs/x-channel.md in the framework. If mode is not live, stop.
+      If the booking status is not confirmed, or the visit has started, mark this routine skipped and stop.
+      If the customer opted out, reminder_consent is not true, the conversation has ai_paused true, or x-sync status is not ok, mark this routine skipped, tell the owner, and stop.
+      If outbox item out-reminder-BK-2026-0001-24h-1 already exists, do not send again; reconcile it and stop.
+      If an earlier reminder for this booking is still sent with no customer reply, set it no_reply and send owner_reminder_no_reply.
+      Send the reminder template in the customer's language by X direct message only, through the outbox and x.send_mode. {place} is the FAQ access answer in that language.
+      Append audit.jsonl and set the routine and the reminder to sent once the message is marked sent.
+      Do not cancel if they stay silent.
+  - id: BK-2026-0001-2h
+    kind: reminder
+    booking_id: BK-2026-0001
+    offset_before: 2h
+    run_at_local: "2026-12-03T13:00:00"
+    timezone: Asia/Tokyo
+    status: sent
+    repeat: none
+    grok_routine_ref: "demo-routine-0001-2h"
+    instruction: |
+      Fictional sample. Do not send an X message from this example workspace.
+      You are running an inbound-booking-bot reminder.
+      Framework: <checkout path>
+      Workspace: <workspace path>/komorebi-hair
+      Booking: BK-2026-0001
+      Offset: 2h
+      Read AGENT.md, docs/runtime.md, and docs/x-channel.md in the framework. If mode is not live, stop.
+      If the booking status is not confirmed, or the visit has started, mark this routine skipped and stop.
+      If the customer opted out, reminder_consent is not true, the conversation has ai_paused true, or x-sync status is not ok, mark this routine skipped, tell the owner, and stop.
+      If outbox item out-reminder-BK-2026-0001-2h-1 already exists, do not send again; reconcile it and stop.
+      If an earlier reminder for this booking is still sent with no customer reply, set it no_reply and send owner_reminder_no_reply.
+      Send the reminder template in the customer's language by X direct message only, through the outbox and x.send_mode. {place} is the FAQ access answer in that language.
+      Append audit.jsonl and set the routine and the reminder to sent once the message is marked sent.
+      Do not cancel if they stay silent.
+  - id: BK-2026-0002-24h
+    kind: reminder
+    booking_id: BK-2026-0002
+    offset_before: 24h
+    run_at_local: "2026-12-04T10:00:00"
+    timezone: Asia/Tokyo
+    status: sent
+    repeat: none
+    grok_routine_ref: "demo-routine-0002-24h"
+    instruction: |
+      Fictional sample. Do not send an X message from this example workspace.
+      You are running an inbound-booking-bot reminder.
+      Framework: <checkout path>
+      Workspace: <workspace path>/komorebi-hair
+      Booking: BK-2026-0002
+      Offset: 24h
+      Read AGENT.md, docs/runtime.md, and docs/x-channel.md in the framework. If mode is not live, stop.
+      If the booking status is not confirmed, or the visit has started, mark this routine skipped and stop.
+      If the customer opted out, reminder_consent is not true, the conversation has ai_paused true, or x-sync status is not ok, mark this routine skipped, tell the owner, and stop.
+      If outbox item out-reminder-BK-2026-0002-24h-1 already exists, do not send again; reconcile it and stop.
+      If an earlier reminder for this booking is still sent with no customer reply, set it no_reply and send owner_reminder_no_reply.
+      Send the reminder template in the customer's language by X direct message only, through the outbox and x.send_mode. {place} is the FAQ access answer in that language.
+      Append audit.jsonl and set the routine and the reminder to sent once the message is marked sent.
+      Do not cancel if they stay silent.
+  - id: BK-2026-0002-2h
+    kind: reminder
+    booking_id: BK-2026-0002
+    offset_before: 2h
+    run_at_local: "2026-12-05T08:00:00"
+    timezone: Asia/Tokyo
+    status: cancelled
+    repeat: none
+    grok_routine_ref: "demo-routine-0002-2h"
+    instruction: |
+      Fictional sample. Do not send an X message from this example workspace.
+      You are running an inbound-booking-bot reminder.
+      Framework: <checkout path>
+      Workspace: <workspace path>/komorebi-hair
+      Booking: BK-2026-0002
+      Offset: 2h
+      Read AGENT.md, docs/runtime.md, and docs/x-channel.md in the framework. If mode is not live, stop.
+      If the booking status is not confirmed, or the visit has started, mark this routine skipped and stop.
+      If the customer opted out, reminder_consent is not true, the conversation has ai_paused true, or x-sync status is not ok, mark this routine skipped, tell the owner, and stop.
+      If outbox item out-reminder-BK-2026-0002-2h-1 already exists, do not send again; reconcile it and stop.
+      If an earlier reminder for this booking is still sent with no customer reply, set it no_reply and send owner_reminder_no_reply.
+      Send the reminder template in the customer's language by X direct message only, through the outbox and x.send_mode. {place} is the FAQ access answer in that language.
+      Append audit.jsonl and set the routine and the reminder to sent once the message is marked sent.
+      Do not cancel if they stay silent.
+  - id: BK-2026-0003-24h
+    kind: reminder
+    booking_id: BK-2026-0003
+    offset_before: 24h
+    run_at_local: "2026-12-03T11:00:00"
+    timezone: Asia/Tokyo
+    status: sent
+    repeat: none
+    grok_routine_ref: "demo-routine-0003-24h"
+    instruction: |
+      Fictional sample. Do not send an X message from this example workspace.
+      You are running an inbound-booking-bot reminder.
+      Framework: <checkout path>
+      Workspace: <workspace path>/komorebi-hair
+      Booking: BK-2026-0003
+      Offset: 24h
+      Read AGENT.md, docs/runtime.md, and docs/x-channel.md in the framework. If mode is not live, stop.
+      If the booking status is not confirmed, or the visit has started, mark this routine skipped and stop.
+      If the customer opted out, reminder_consent is not true, the conversation has ai_paused true, or x-sync status is not ok, mark this routine skipped, tell the owner, and stop.
+      If outbox item out-reminder-BK-2026-0003-24h-1 already exists, do not send again; reconcile it and stop.
+      If an earlier reminder for this booking is still sent with no customer reply, set it no_reply and send owner_reminder_no_reply.
+      Send the reminder template in the customer's language by X direct message only, through the outbox and x.send_mode. {place} is the FAQ access answer in that language.
+      Append audit.jsonl and set the routine and the reminder to sent once the message is marked sent.
+      Do not cancel if they stay silent.
+  - id: BK-2026-0003-2h
+    kind: reminder
+    booking_id: BK-2026-0003
+    offset_before: 2h
+    run_at_local: "2026-12-04T09:00:00"
+    timezone: Asia/Tokyo
+    status: sent
+    repeat: none
+    grok_routine_ref: "demo-routine-0003-2h"
+    instruction: |
+      Fictional sample. Do not send an X message from this example workspace.
+      You are running an inbound-booking-bot reminder.
+      Framework: <checkout path>
+      Workspace: <workspace path>/komorebi-hair
+      Booking: BK-2026-0003
+      Offset: 2h
+      Read AGENT.md, docs/runtime.md, and docs/x-channel.md in the framework. If mode is not live, stop.
+      If the booking status is not confirmed, or the visit has started, mark this routine skipped and stop.
+      If the customer opted out, reminder_consent is not true, the conversation has ai_paused true, or x-sync status is not ok, mark this routine skipped, tell the owner, and stop.
+      If outbox item out-reminder-BK-2026-0003-2h-1 already exists, do not send again; reconcile it and stop.
+      If an earlier reminder for this booking is still sent with no customer reply, set it no_reply and send owner_reminder_no_reply.
+      Send the reminder template in the customer's language by X direct message only, through the outbox and x.send_mode. {place} is the FAQ access answer in that language.
+      Append audit.jsonl and set the routine and the reminder to sent once the message is marked sent.
+      Do not cancel if they stay silent.

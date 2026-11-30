@@ -1,0 +1,90 @@
+schema_version: 1
+fixture: example
+mode: dry_run
+business:
+  id: komorebi-hair
+  display_name: "Komorebi Hair Ebisu"
+  legal_name: "Komorebi Hair (fictional sole proprietor)"
+  kind: salon
+  operator:
+    role: sole_proprietor
+  description: "Fictional two-chair hair salon in Ebisu, Tokyo, used for the setup walkthrough. Not a real shop."
+  location:
+    country: JP
+    postal_code: "150-0000"
+    address: "Ebisu, Shibuya-ku, Tokyo (fictional; exact address is given in FAQ access)"
+    public_area: "Ebisu, Shibuya-ku, Tokyo (fictional sample)"
+    meeting_point: "Sample story only: second floor above a bakery, green door. This place is not real."
+  x_handle: "@komorebi_demo"
+languages:
+  owner: zh-TW
+  customers:
+    - en
+  customer_default: en
+timezone: Asia/Tokyo
+currency: JPY
+x:
+  handle: "@komorebi_demo"
+  user_id: "71000001"
+  connected: false
+  accept_dms: true
+  accept_public_replies: false
+  send_mode: owner_approves_each
+  automated_label:
+    status: set
+    managing_handle: "@lin_owner_demo"
+  dm_requests_from_everyone: true
+  read_test:
+    status: not_run
+    at: ""
+  privacy_policy_url: ""
+  allowed_link_domains: []
+  poll:
+    interval_minutes: 10
+    quiet_interval_minutes: 30
+    dm_page_size: 20
+    max_dm_pages: 2
+  quiet_hours:
+    enabled: true
+    start: "22:00"
+    end: "08:00"
+    reply_to_inbound: true
+  limits:
+    dm_max_chars: 1000
+    max_dm_parts: 3
+    max_dm_sends_per_15_min: 10
+    max_dm_sends_per_day: 300
+    max_replies_per_conversation_per_hour: 6
+    late_reply_after_minutes: 60
+    draft_wait_minutes: 30
+safety:
+  require_owner_approval_before_external_booking: true
+  require_owner_approval_before_external_cancel: true
+  never_collect_payment_data_in_chat: true
+  move_personal_details_to_dm: true
+safety_ack:
+  recorded: true
+  phrase: "YES I UNDERSTAND"
+  at: "2026-11-30T16:20:00+09:00"
+  note: "Fictional sample record from the walkthrough. This is not consent from a real shop owner."
+go_live:
+  approved: false
+  phrase: ""
+  at: ""
+  note: "Reset when the walkthrough workspace was made fictional. The walkthrough owner sent YES GO LIVE at 2026-11-30T16:45:00+09:00."
+reminders:
+  offsets_before:
+    - 24h
+    - 2h
+  no_reply_notifies_owner: true
+  auto_mark_no_show: false
+  no_show_grace_after_end: 30m
+  no_show_sweep_local_time: "21:00"
+data_dir: data
+notes_for_agent: |
+  Fictional Tokyo salon from docs/walkthroughs/tokyo-salon.md, shared the way docs/data-model.md "Sharing a workspace" describes.
+  Keep fixture example and mode dry_run. Do not contact real people and do not open a real booking portal. example.com is not a shop.
+  The owner writes in 繁體中文 and also reads Japanese. Customers are served in English only.
+  The booking page is a public salon portal. The agent only reads it; the owner enters every booking in the salon admin screen.
+  The safety acknowledgement is fictional sample data, not a real person's consent.
+  X replies were drafts that the owner sent one by one (send_mode owner_approves_each). The read test passed in the walkthrough and was reset to not_run when the workspace was made fictional.

@@ -79,12 +79,82 @@
     "x": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["handle", "connected", "accept_dms", "accept_public_replies"],
+      "required": ["handle", "connected", "accept_dms", "accept_public_replies", "send_mode"],
       "properties": {
         "handle": {"type": "string", "pattern": "^@[A-Za-z0-9_]{1,15}$"},
+        "user_id": {"type": "string", "pattern": "^[0-9]{2,20}$"},
         "connected": {"type": "boolean"},
         "accept_dms": {"type": "boolean"},
-        "accept_public_replies": {"type": "boolean"}
+        "accept_public_replies": {"type": "boolean"},
+        "send_mode": {"type": "string", "enum": ["owner_approves_each", "auto_send"]},
+        "automated_label": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "managing_handle"],
+          "properties": {
+            "status": {"type": "string", "enum": ["not_set", "set"]},
+            "managing_handle": {"type": "string", "pattern": "^(|@[A-Za-z0-9_]{1,15})$"}
+          }
+        },
+        "dm_requests_from_everyone": {"type": "boolean"},
+        "read_test": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "at"],
+          "properties": {
+            "status": {"type": "string", "enum": ["not_run", "passed", "failed"]},
+            "at": {"$ref": "#/$defs/optional_timestamp"}
+          }
+        },
+        "privacy_policy_url": {"type": "string", "pattern": "^(|https://[^\\s]+)$"},
+        "allowed_link_domains": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$"}
+        },
+        "poll": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["interval_minutes", "quiet_interval_minutes", "dm_page_size", "max_dm_pages"],
+          "properties": {
+            "interval_minutes": {"type": "integer", "minimum": 5, "maximum": 60},
+            "quiet_interval_minutes": {"type": "integer", "minimum": 5, "maximum": 240},
+            "dm_page_size": {"type": "integer", "minimum": 1, "maximum": 100},
+            "max_dm_pages": {"type": "integer", "minimum": 1, "maximum": 3}
+          }
+        },
+        "quiet_hours": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "start", "end", "reply_to_inbound"],
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "start": {"$ref": "#/$defs/clock"},
+            "end": {"$ref": "#/$defs/clock"},
+            "reply_to_inbound": {"type": "boolean"}
+          }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "dm_max_chars",
+            "max_dm_parts",
+            "max_dm_sends_per_15_min",
+            "max_dm_sends_per_day",
+            "max_replies_per_conversation_per_hour",
+            "late_reply_after_minutes",
+            "draft_wait_minutes"
+          ],
+          "properties": {
+            "dm_max_chars": {"type": "integer", "minimum": 200, "maximum": 10000},
+            "max_dm_parts": {"type": "integer", "minimum": 1, "maximum": 5},
+            "max_dm_sends_per_15_min": {"type": "integer", "minimum": 1, "maximum": 15},
+            "max_dm_sends_per_day": {"type": "integer", "minimum": 1, "maximum": 500},
+            "max_replies_per_conversation_per_hour": {"type": "integer", "minimum": 1, "maximum": 20},
+            "late_reply_after_minutes": {"type": "integer", "minimum": 5, "maximum": 1440},
+            "draft_wait_minutes": {"type": "integer", "minimum": 5, "maximum": 240}
+          }
+        }
       }
     },
     "safety": {
@@ -141,6 +211,7 @@
           "items": {"type": "string", "pattern": "^[1-9][0-9]*(m|h|d)$"}
         },
         "no_reply_notifies_owner": {"type": "boolean"},
+        "auto_mark_no_show": {"type": "boolean"},
         "no_show_grace_after_end": {"type": "string", "pattern": "^[1-9][0-9]*(m|h)$"},
         "no_show_sweep_local_time": {
           "type": "string",
@@ -150,5 +221,12 @@
     },
     "data_dir": {"type": "string", "pattern": "^[A-Za-z0-9_./-]+$"},
     "notes_for_agent": {"type": "string", "minLength": 1}
+  },
+  "$defs": {
+    "clock": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"},
+    "optional_timestamp": {
+      "type": "string",
+      "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2}))$"
+    }
   }
 }

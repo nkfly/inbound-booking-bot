@@ -1,0 +1,47 @@
+schema_version: 1
+id: BK-2026-0001
+status: completed
+created_at: "2026-11-30T17:15:30+09:00"
+updated_at: "2026-12-03T21:00:00+09:00"
+channel: x_dm
+conversation_id: "x:70000001"
+customer_handle: "@emma_demo"
+customer_language: en
+offering_id: cut
+source_id: salon-portal
+party_size: 1
+customer_name: "Emma Clarke"
+contact: "emma.c@example.com"
+special_requests: "NONE"
+slot:
+  date: "2026-12-03"
+  start: "15:00"
+  end: "16:00"
+  timezone: Asia/Tokyo
+hold:
+  expires_at: "2026-11-30T17:35:30+09:00"
+external_reservation:
+  status: not_submitted
+  release_status: not_needed
+  reference: ""
+  url: ""
+  notes: "Fictional. book.method handoff: the agent never submits the portal. The owner entered it in the salon admin screen after APPROVE."
+owner_approval:
+  required: true
+  status: approved
+  at: "2026-11-30T17:25:00+09:00"
+arrival:
+  status: arrived
+  marked_by: owner
+  at: "2026-12-03T15:09:00+09:00"
+reminders:
+  - id: BK-2026-0001-24h
+    offset_before: 24h
+    status: replied_confirm
+    routine_id: BK-2026-0001-24h
+  - id: BK-2026-0001-2h
+    offset_before: 2h
+    status: sent
+    routine_id: BK-2026-0001-2h
+fictional_sample: true
+notes: "Walkthrough scenario 1: FAQ, booking, reminder YES, late notice, arrival, completed."

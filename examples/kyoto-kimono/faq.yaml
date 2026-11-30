@@ -60,11 +60,11 @@ items:
       - "取消費"
     answer:
       en: |
-        Cancel in this chat at least 24 hours before the start. Same-day cancellation is not automatic; the owner decides. This assistant does not collect a cancellation fee. Any fee the owner sets outside this assistant should stay within a reasonable estimate of the shop's actual loss.
+        Please cancel in this chat at least 24 hours before the start. A later cancellation is still accepted; please tell us as early as you can. This assistant does not collect a cancellation fee. Any fee the owner sets outside this assistant should stay within a reasonable estimate of the shop's actual loss.
       ja: |
-        開始の24時間前までに、この会話でキャンセルしてください。当日のキャンセルは自動では受け付けず、店舗が判断します。このアシスタントはキャンセル料を受け取りません。店舗が別に定める料金は、店の実損の合理的な見積もりの範囲に留めるべきです。
+        開始の24時間前までに、この会話でキャンセルしてください。それより後のキャンセルも受け付けますので、分かった時点でお早めにお知らせください。このアシスタントはキャンセル料を受け取りません。店舗が別に定める料金は、店の実損の合理的な見積もりの範囲に留めるべきです。
       zh-TW: |
-        請在開始前至少 24 小時在這段對話取消。當天取消不會自動成立，由店主決定。這個助理不收取取消費。店主若在助理之外另定費用，應維持在店家實際損失的合理估計之內。
+        請在開始前至少 24 小時在這段對話取消。之後才取消也會受理，請盡早告訴我們。這個助理不收取取消費。店主若在助理之外另定費用，應維持在店家實際損失的合理估計之內。
   - id: languages
     keywords:
       - "language"

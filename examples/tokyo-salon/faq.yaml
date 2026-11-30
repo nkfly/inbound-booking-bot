@@ -1,0 +1,80 @@
+schema_version: 1
+unknown_policy: escalate
+items:
+  - id: access
+    keywords:
+      - "access"
+      - "address"
+      - "where"
+      - "directions"
+      - "station"
+    answer:
+      en: |
+        This salon is fictional. The sample story is: 3 minutes on foot from Ebisu Station west exit, second floor above a bakery, green door. Stairs only, no elevator.
+      zh-TW: |
+        這間店是虛構的。故事設定是：從惠比壽站西口步行 3 分鐘，麵包店的二樓，綠色的門。只有樓梯，沒有電梯。
+  - id: prices
+    keywords:
+      - "price"
+      - "cost"
+      - "how much"
+      - "fee"
+    answer:
+      en: |
+        Haircut (with shampoo and blow-dry) is 6600 yen. Cut and color starts at 13200 yen; long hair may cost more, and the stylist tells you the price before starting. Pay at the salon. This assistant does not calculate totals. The salon is fictional.
+      zh-TW: |
+        剪髮（含洗髮吹整）6600 日圓。剪髮＋染髮 13200 日圓起，長髮可能加價，設計師會在開始前告訴您價格。在店內付款。這個助理不計算總額。這間店是虛構的。
+  - id: payment
+    keywords:
+      - "payment"
+      - "pay"
+      - "card"
+      - "cash"
+      - "deposit"
+    answer:
+      en: |
+        Pay at the salon by cash, card, or IC card. There is no deposit. Never send card numbers or passwords in this chat.
+      zh-TW: |
+        在店內以現金、信用卡或交通 IC 卡付款。不收訂金。請絕對不要在這段對話傳送卡號或密碼。
+  - id: cancellation
+    keywords:
+      - "cancellation"
+      - "cancel policy"
+      - "reschedule"
+    answer:
+      en: |
+        Please cancel or change in this chat at least 24 hours before your appointment. Later cancellations are still accepted; please tell us as soon as you can. This assistant does not charge a cancellation fee.
+      zh-TW: |
+        請在預約時間的 24 小時前，在這段對話取消或改期。之後才取消也會受理，請盡早告訴我們。這個助理不收取取消費。
+  - id: languages
+    keywords:
+      - "language"
+      - "english"
+      - "japanese"
+      - "chinese"
+    answer:
+      en: |
+        This chat is in English. At the salon, the owner speaks Mandarin and Japanese and simple English. The salon is fictional.
+      zh-TW: |
+        這段對話使用英文。店內店主會說中文、日文和簡單英文。這間店是虛構的。
+  - id: hours
+    keywords:
+      - "hours"
+      - "open"
+      - "closed"
+      - "tuesday"
+    answer:
+      en: |
+        Open 10:00-20:00 Japan time, closed Tuesday and 31 December to 3 January. A cut must end by 20:00, so the last cut starts at 19:00 and the last cut and color at 17:30.
+      zh-TW: |
+        營業時間是日本時間 10:00-20:00，週二及 12 月 31 日到 1 月 3 日公休。剪髮必須在 20:00 前結束，所以剪髮最晚 19:00 開始，剪髮＋染髮最晚 17:30 開始。
+  - id: no_show
+    keywords:
+      - "no-show"
+      - "no show"
+      - "late"
+    answer:
+      en: |
+        If you are more than 30 minutes past your end time without telling us, the visit may be recorded as a no-show. No fee is charged in this chat. Message us if the record is wrong.
+      zh-TW: |
+        若超過結束時間 30 分鐘仍未到且沒有通知，可能會記為未到。這段對話不收費。若記錄有誤，請傳訊息給我們。

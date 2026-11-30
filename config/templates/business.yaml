@@ -29,6 +29,34 @@ x:
   connected: false
   accept_dms: true
   accept_public_replies: true
+  send_mode: owner_approves_each
+  automated_label:
+    status: not_set
+    managing_handle: ""
+  dm_requests_from_everyone: false
+  read_test:
+    status: not_run
+    at: ""
+  privacy_policy_url: ""
+  allowed_link_domains: []
+  poll:
+    interval_minutes: 10
+    quiet_interval_minutes: 30
+    dm_page_size: 20
+    max_dm_pages: 2
+  quiet_hours:
+    enabled: true
+    start: "22:00"
+    end: "08:00"
+    reply_to_inbound: true
+  limits:
+    dm_max_chars: 1000
+    max_dm_parts: 3
+    max_dm_sends_per_15_min: 10
+    max_dm_sends_per_day: 300
+    max_replies_per_conversation_per_hour: 6
+    late_reply_after_minutes: 60
+    draft_wait_minutes: 30
 safety:
   require_owner_approval_before_external_booking: true
   require_owner_approval_before_external_cancel: true
@@ -49,8 +77,9 @@ reminders:
     - 24h
     - 2h
   no_reply_notifies_owner: true
+  auto_mark_no_show: false
   no_show_grace_after_end: 30m
   no_show_sweep_local_time: "21:00"
 data_dir: data
 notes_for_agent: |
-  Blank workspace copied from the framework templates. Replace every TODO, set fixture to owner, and keep mode dry_run until the owner sends YES GO LIVE. Do not put customer data in the public repository.
+  Blank workspace copied from the framework templates. Replace every TODO and every replace-me, @replace_me, example.com, and 000-0000 value, set fixture to owner, and keep mode dry_run until the owner sends YES GO LIVE. Do not put customer data in the public repository.

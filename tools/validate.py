@@ -7,8 +7,9 @@ Uses only the Python standard library. Run from anywhere:
     python3 tools/validate.py examples/kyoto-kimono
     python3 tools/validate.py --self-test
 
-No arguments check the framework tree, message and setup catalogs, the blank
-template workspace, the Kyoto example, and the negative self-tests.
+No arguments check the framework tree, message and setup catalogs, references
+in the docs, the blank template workspace, every example under examples/, and
+the negative self-tests.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ import re
 import shutil
 import sys
 import tempfile
+import unicodedata
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import available_timezones
@@ -132,6 +134,7 @@ ASCII_PHRASES = {
     "cancel_phrases": "CANCEL",
     "change_phrases": "CHANGE",
     "none_phrases": "NONE",
+    "stop_phrases": "STOP",
 }
 
 OWNER_COMMAND_TOKENS = {
@@ -171,8 +174,60 @@ AUDIT_KEYS = {
     "result",
     "source_id",
     "routine_id",
+    "x_event_id",
+    "outbound_id",
     "sample",
 }
+
+X_AUDIT_ACTIONS = {
+    "x.polled",
+    "x.lock.skipped",
+    "x.message.received",
+    "x.message.duplicate_ignored",
+    "x.reply.queued",
+    "x.reply.drafted",
+    "x.reply.sent",
+    "x.reply.discarded",
+    "x.reply.expired",
+    "x.reply.failed",
+    "x.reply.unknown",
+    "x.reply.superseded",
+    "x.public_reply.sent",
+    "x.public_reply.skipped",
+    "x.opt_out",
+    "x.opt_in_resumed",
+    "x.owner_manual_reply_detected",
+    "x.rate_limited",
+    "x.backoff.cleared",
+    "x.degraded",
+    "x.restricted",
+    "x.disconnected",
+    "x.out_of_credits",
+    "x.recovered",
+    "x.paused_all",
+    "x.released_all",
+    "x.read_test",
+}
+
+OPEN_OUTBOX = {"queued", "sending", "drafted", "unknown"}
+
+POST_WEIGHTED_LIMIT = 280
+BIO_LIMIT = 160
+CUSTOMER_TEMPLATE_LIMIT = 1000
+URL_RE = re.compile(r"https?://\S+")
+ID_DIGITS_RE = re.compile(r"^[0-9-]+$")
+PLACEHOLDER_VALUES = (
+    (re.compile(r"^replace-me$"), "a replace-me id"),
+    (re.compile(r"^@replace_me$", re.I), "the @replace_me handle"),
+    (re.compile(r"^https?://(www\.)?example\.(com|org|net)(/|$)", re.I), "an example.com URL"),
+    (re.compile(r"^000-0000$"), "postal code 000-0000"),
+)
+
+DOC_PATH_PREFIXES = ("docs/", "config/", "templates/", "examples/", "tools/")
+DOC_ROOT_FILES = {"AGENT.md", "README.md", "README.ja.md", "README.zh-TW.md", "LICENSE", "framework.yaml"}
+SNAKE_RE = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$")
+BACKTICK_RE = re.compile(r"`([^`\n]+)`")
+DOC_KEY_ALLOWLIST = {"api_key", "access_token", "card_number", "user_id"}
 
 REMINDER_STATUS_FOR_ROUTINE = {
     "scheduled": {"scheduled"},
@@ -210,10 +265,16 @@ def full_check() -> list[str]:
     errors: list[str] = []
     errors.extend(prefix("framework", check_framework()))
     errors.extend(prefix("catalogs", check_catalogs()))
+    errors.extend(prefix("docs", check_doc_references()))
     errors.extend(validate_workspace(ROOT / "config" / "templates"))
-    errors.extend(validate_workspace(ROOT / "examples" / "kyoto-kimono"))
+    for example in example_workspaces():
+        errors.extend(validate_workspace(example))
     errors.extend(prefix("self-test", self_test()))
     return errors
+
+
+def example_workspaces() -> list[Path]:
+    return sorted(path.parent for path in (ROOT / "examples").glob("*/business.yaml"))
 
 
 def prefix(scope: str, errors: list[str]) -> list[str]:
@@ -503,6 +564,105 @@ def check_catalogs() -> list[str]:
     return errors
 
 
+def doc_files() -> list[Path]:
+    files = [ROOT / name for name in ("AGENT.md", "README.md", "README.ja.md", "README.zh-TW.md")]
+    files.extend(sorted((ROOT / "docs").rglob("*.md")))
+    files.extend(sorted((ROOT / "examples").glob("*/README.md")))
+    return [path for path in files if path.is_file()]
+
+
+def known_identifiers() -> set[str]:
+    names: set[str] = set(DOC_KEY_ALLOWLIST)
+
+    def walk_schema(node: object) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "properties" and isinstance(value, dict):
+                    names.update(value)
+                if key in ("enum", "const"):
+                    for item in value if isinstance(value, list) else [value]:
+                        if isinstance(item, str):
+                            names.add(item)
+                walk_schema(value)
+        elif isinstance(node, list):
+            for item in node:
+                walk_schema(item)
+
+    def walk_yaml(node: object) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                names.add(key)
+                if key == "id" and isinstance(value, str):
+                    names.add(value)
+                walk_yaml(value)
+        elif isinstance(node, list):
+            for item in node:
+                walk_yaml(item)
+
+    for path in (ROOT / "config" / "schemas").glob("*.json"):
+        try:
+            walk_schema(load_json(path))
+        except (OSError, json.JSONDecodeError):
+            continue
+    yaml_paths = [ROOT / "framework.yaml"]
+    yaml_paths.extend((ROOT / "templates").rglob("*.yaml"))
+    yaml_paths.extend((ROOT / "config" / "templates").rglob("*.yaml"))
+    for path in yaml_paths:
+        try:
+            walk_yaml(load_yaml(str(path)))
+        except (OSError, YamlError):
+            continue
+    return names
+
+
+def check_doc_references() -> list[str]:
+    """Backticked paths must exist, backticked snake_case names must be real keys,
+    and every message and setup key must be named somewhere in the docs."""
+    errors: list[str] = []
+    try:
+        messages = load_catalog(ROOT / "templates" / "messages")
+        prompts = load_catalog(ROOT / "templates" / "setup")
+    except (OSError, YamlError, ValueError) as exc:
+        return [str(exc)]
+    known = known_identifiers()
+    known.update(messages["placeholders"])
+    known.update(prompts["placeholders"])
+    for names in list(messages["placeholders"].values()) + list(prompts["placeholders"].values()):
+        known.update(names)
+    mentioned: dict[Path, set[str]] = {}
+    for path in doc_files():
+        rel = str(path.relative_to(ROOT))
+        text = path.read_text(encoding="utf-8")
+        spans = set(BACKTICK_RE.findall(text))
+        mentioned[path] = spans
+        for span in sorted(spans):
+            token = span.strip()
+            if any(char in token for char in "<>*…") or " " in token:
+                continue
+            if token.startswith(DOC_PATH_PREFIXES) or token in DOC_ROOT_FILES:
+                if "{" in token:
+                    continue
+                target = token.split("#", 1)[0].rstrip("/")
+                if not (ROOT / target).exists():
+                    errors.append(f"{rel}: `{token}` does not exist")
+                continue
+            bare = token[1:-1] if token.startswith("{") and token.endswith("}") else token
+            if SNAKE_RE.fullmatch(bare) and bare not in known:
+                errors.append(f"{rel}: `{token}` is not a known key, field, or value")
+    procedure_docs = [ROOT / "AGENT.md"] + sorted((ROOT / "docs").glob("*.md"))
+    procedure_spans: set[str] = set()
+    for path in procedure_docs:
+        procedure_spans |= mentioned.get(path, set())
+    for key in sorted(messages["placeholders"]):
+        if key not in procedure_spans:
+            errors.append(f"message key {key} is not referenced by AGENT.md or docs/*.md")
+    setup_spans = mentioned.get(ROOT / "docs" / "setup.md", set())
+    for key in sorted(prompts["placeholders"]):
+        if key not in setup_spans:
+            errors.append(f"setup prompt {key} is not referenced by docs/setup.md")
+    return errors
+
+
 def load_catalog(directory: Path) -> dict:
     errors: list[str] = []
     index_path = directory / "index.yaml"
@@ -596,6 +756,7 @@ def load_catalog(directory: Path) -> dict:
             errors.extend(check_placeholders(value, placeholders, f"{rel}:{kind}.{key_id}"))
         if kind == "keys":
             errors.extend(check_phrase_lists(document, rel))
+            errors.extend(check_x_text_limits(bucket, rel))
         errors.extend(find_forbidden(document, rel))
     if kind == "keys":
         for locale, bucket in bodies.items():
@@ -632,22 +793,59 @@ def check_phrase_lists(document: dict, path: str) -> list[str]:
     return errors
 
 
-def find_forbidden(value: object, path: str) -> list[str]:
+def weighted_length(text: str) -> int:
+    """Approximate X's weighted post length: URLs count 23, most non-Latin characters count 2."""
+    normalized = URL_RE.sub("u" * 23, unicodedata.normalize("NFC", text))
+    total = 0
+    for char in normalized:
+        point = ord(char)
+        light = point <= 0x10FF or 0x2000 <= point <= 0x200D or 0x2010 <= point <= 0x201F or 0x2032 <= point <= 0x2037
+        total += 1 if light else 2
+    return total
+
+
+def check_x_text_limits(bucket: dict, path: str) -> list[str]:
+    errors = []
+    public = bucket.get("public_reply")
+    if isinstance(public, str):
+        if weighted_length(public.strip()) > POST_WEIGHTED_LIMIT:
+            errors.append(f"{path}: keys.public_reply is longer than {POST_WEIGHTED_LIMIT} weighted characters")
+        if "://" in public or "@" in public:
+            errors.append(f"{path}: keys.public_reply must not contain links or @mentions")
+    bio = bucket.get("x_profile_bio")
+    if isinstance(bio, str):
+        filled = bio.strip().replace("{managing_handle}", "@" + "x" * 15)
+        if len(filled) > BIO_LIMIT:
+            errors.append(f"{path}: keys.x_profile_bio is longer than {BIO_LIMIT} characters with a 15-character handle")
+    for key, value in bucket.items():
+        if key.startswith("owner_") or key == "x_profile_bio" or not isinstance(value, str):
+            continue
+        if len(value) > CUSTOMER_TEMPLATE_LIMIT:
+            errors.append(f"{path}: keys.{key} is longer than {CUSTOMER_TEMPLATE_LIMIT} characters")
+    return errors
+
+
+def find_forbidden(value: object, path: str, id_field: bool = False) -> list[str]:
     errors = []
     if isinstance(value, dict):
         for key, item in value.items():
             if bad_key(key):
                 errors.append(f"{path}.{key}: forbidden field name")
-            errors.extend(find_forbidden(item, f"{path}.{key}"))
+            errors.extend(find_forbidden(item, f"{path}.{key}", is_id_key(key)))
     elif isinstance(value, list):
         for index, item in enumerate(value):
-            errors.extend(find_forbidden(item, f"{path}[{index}]"))
+            errors.extend(find_forbidden(item, f"{path}[{index}]", id_field))
     elif isinstance(value, str):
         if URL_SECRET_RE.search(value):
             errors.append(f"{path}: URL or text contains an embedded credential query")
-        if CARD_RE.search(value):
+        if CARD_RE.search(value) and not (id_field and ID_DIGITS_RE.fullmatch(value)):
             errors.append(f"{path}: looks like a payment card number")
     return errors
+
+
+def is_id_key(key: str) -> bool:
+    # X user, event, and DM conversation ids are 19-digit snowflakes that look like card numbers.
+    return key == "id" or key.endswith("_id") or key.endswith("_ids")
 
 
 def bad_key(key: str) -> bool:
@@ -731,6 +929,7 @@ def apply_message_overrides(display: str, workspace: Path, catalog: dict) -> lis
         if set(bucket) != expected:
             errors.append(f"{rel}: override keys must match the catalog exactly")
         else:
+            errors.extend(check_x_text_limits(bucket, rel))
             catalog.setdefault("bodies", {})[locale] = bucket
             for key_id, names in placeholders.items():
                 value = bucket.get(key_id)
@@ -756,8 +955,21 @@ def cross_check_config(display, business, inventory, faq, handoff, catalog) -> l
         if locale not in locales:
             errors.append(f"{display}: customer language {locale} has no message catalog")
     zone = business.get("timezone")
-    if isinstance(zone, str) and zone not in available_timezones():
+    zones = available_timezones()
+    if isinstance(zone, str) and zones and zone not in zones:
         errors.append(f"{display}: unknown timezone {zone}")
+    x_block = business.get("x") if isinstance(business.get("x"), dict) else {}
+    profile = business.get("business") if isinstance(business.get("business"), dict) else {}
+    if "x_handle" in profile and profile.get("x_handle") != x_block.get("handle"):
+        errors.append(f"{display}: business.x_handle must equal x.handle")
+    if fixture == "owner":
+        for name, document in (
+            ("business.yaml", business),
+            ("inventory.yaml", inventory),
+            ("faq.yaml", faq),
+            ("handoff.yaml", handoff),
+        ):
+            errors.extend(find_placeholder_values(document, f"{display}/{name}"))
     if fixture in {"template", "example"} and mode != "dry_run":
         errors.append(f"{display}: fixture {fixture} must stay mode dry_run")
     if mode == "live":
@@ -796,6 +1008,7 @@ def cross_check_config(display, business, inventory, faq, handoff, catalog) -> l
     handle = (business.get("x") or {}).get("handle") if isinstance(business.get("x"), dict) else None
     if isinstance(handle, str) and HANDLE_RE.fullmatch(handle) is None:
         errors.append(f"{display}: x.handle must look like @name (15 characters max)")
+    errors.extend(check_x_settings(display, business, handoff))
     errors.extend(check_hours(display, "inventory", (inventory.get("hours") or {}), business.get("timezone")))
     errors.extend(check_hours(display, "handoff", (handoff.get("hours") or {}), business.get("timezone")))
     if (inventory.get("hours") or {}).get("timezone") != business.get("timezone"):
@@ -811,6 +1024,80 @@ def cross_check_config(display, business, inventory, faq, handoff, catalog) -> l
     if handoff.get("pause_ai") is not True:
         errors.append(f"{display}: pause_ai must stay true in phase 1")
     return errors
+
+
+def check_x_settings(display: str, business: dict, handoff: dict) -> list[str]:
+    x = business.get("x") if isinstance(business.get("x"), dict) else {}
+    errors = []
+    label = x.get("automated_label") if isinstance(x.get("automated_label"), dict) else None
+    if label is not None and label.get("status") == "set":
+        managing = label.get("managing_handle")
+        if not isinstance(managing, str) or HANDLE_RE.fullmatch(managing) is None:
+            errors.append(f"{display}: x.automated_label.managing_handle must be the managing @handle once the label is set")
+        elif managing.lower() == str(x.get("handle", "")).lower():
+            errors.append(f"{display}: x.automated_label.managing_handle must be a human account, not the shop account")
+    read_test = x.get("read_test") if isinstance(x.get("read_test"), dict) else None
+    if read_test is not None and read_test.get("status") in {"passed", "failed"} and not read_test.get("at"):
+        errors.append(f"{display}: x.read_test.at is required once the test has run")
+    poll = x.get("poll") if isinstance(x.get("poll"), dict) else None
+    if poll is not None:
+        interval = poll.get("interval_minutes")
+        quiet_interval = poll.get("quiet_interval_minutes")
+        if isinstance(interval, int) and isinstance(quiet_interval, int) and quiet_interval < interval:
+            errors.append(f"{display}: x.poll.quiet_interval_minutes must be at least interval_minutes")
+    quiet = quiet_window(business)
+    if quiet is not None:
+        if quiet[0] == quiet[1]:
+            errors.append(f"{display}: x.quiet_hours start and end must differ")
+        sweep = (business.get("reminders") or {}).get("no_show_sweep_local_time")
+        if isinstance(sweep, str) and TIME_RE.fullmatch(sweep) and in_quiet(minutes(sweep), quiet):
+            errors.append(f"{display}: no_show_sweep_local_time {sweep} falls inside x.quiet_hours")
+    domains = x.get("allowed_link_domains")
+    policy = x.get("privacy_policy_url")
+    if isinstance(domains, list) and domains and isinstance(policy, str) and policy:
+        host = policy.split("://", 1)[-1].split("/", 1)[0].lower()
+        if host not in domains:
+            errors.append(f"{display}: x.privacy_policy_url host {host} is not in x.allowed_link_domains")
+    if x.get("accept_public_replies") is True and (business.get("safety") or {}).get("move_personal_details_to_dm") is not True:
+        errors.append(f"{display}: public replies require safety.move_personal_details_to_dm true")
+    if business.get("mode") == "live":
+        for field in ("user_id", "automated_label", "dm_requests_from_everyone", "read_test", "poll", "quiet_hours", "limits"):
+            if field not in x:
+                errors.append(f"{display}: mode live requires x.{field}")
+        if read_test is not None and read_test.get("status") != "passed":
+            errors.append(f"{display}: mode live requires x.read_test.status passed")
+        if x.get("send_mode") == "auto_send" and (label is None or label.get("status") != "set"):
+            errors.append(f"{display}: auto_send cannot go live until the Automated label is set")
+    channels = handoff.get("channels") if isinstance(handoff.get("channels"), list) else []
+    for index, channel in enumerate(channels):
+        if not isinstance(channel, dict):
+            continue
+        path = f"{display}/handoff.yaml channels[{index}]"
+        if "x_user_id" in channel and channel.get("type") != "x_dm":
+            errors.append(f"{path}: x_user_id is only for x_dm channels")
+        if channel.get("type") == "x_dm":
+            if str(channel.get("target", "")).lower() == str(x.get("handle", "")).lower():
+                errors.append(f"{path}: the owner's x_dm channel must not be the shop account")
+            if x.get("user_id") and channel.get("x_user_id") == x.get("user_id"):
+                errors.append(f"{path}: x_user_id must be the owner's personal account, not the shop account")
+    return errors
+
+
+def quiet_window(business: dict) -> tuple[int, int] | None:
+    quiet = (business.get("x") or {}).get("quiet_hours") if isinstance(business.get("x"), dict) else None
+    if not isinstance(quiet, dict) or quiet.get("enabled") is not True:
+        return None
+    start, end = quiet.get("start"), quiet.get("end")
+    if not (isinstance(start, str) and TIME_RE.fullmatch(start) and isinstance(end, str) and TIME_RE.fullmatch(end)):
+        return None
+    return minutes(start), minutes(end)
+
+
+def in_quiet(minute_of_day: int, window: tuple[int, int]) -> bool:
+    start, end = window
+    if start < end:
+        return start <= minute_of_day < end
+    return minute_of_day >= start or minute_of_day < end
 
 
 def catalog_ids(catalog: dict) -> set[str]:
@@ -842,6 +1129,23 @@ def valid_timestamp(value: str) -> bool:
     except ValueError:
         return False
     return True
+
+
+def find_placeholder_values(value: object, path: str) -> list[str]:
+    errors: list[str] = []
+    if isinstance(value, str):
+        for pattern, label in PLACEHOLDER_VALUES:
+            if pattern.search(value.strip()):
+                errors.append(f"{path}: still has {label}; replace it with the shop's real value")
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if key in ("notes_for_agent", "note", "notes"):
+                continue
+            errors.extend(find_placeholder_values(item, f"{path}.{key}"))
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            errors.extend(find_placeholder_values(item, f"{path}[{index}]"))
+    return errors
 
 
 def find_todos(value: object, path: str, found: list[str]) -> None:
@@ -1098,6 +1402,8 @@ def check_handoff(display: str, handoff: dict, needed_locales: list, catalog: se
                 errors.append(f"{display}: owner command {name} must include {token}")
     channels = handoff.get("channels")
     if isinstance(channels, list):
+        if not any(isinstance(item, dict) and item.get("type") == "grok_chat" for item in channels):
+            errors.append(f"{display}: handoff.yaml needs a grok_chat channel; owner notifications always go to the owner chat")
         for index, channel in enumerate(channels):
             if not isinstance(channel, dict):
                 continue
@@ -1123,12 +1429,12 @@ def validate_data(display, workspace, data_dir, business, inventory, catalog) ->
     bookings = load_named_yaml(data_dir / "bookings", display, errors)
     conversations = load_named_yaml(data_dir / "conversations", display, errors)
     checks = load_named_yaml(data_dir / "checks", display, errors)
-    if fixture == "template" and (bookings or conversations or checks):
+    if fixture == "template" and (bookings or conversations or checks or (data_dir / "x-sync.yaml").is_file()):
         errors.append(f"{display}: the blank template must not contain sample bookings or conversations")
     if fixture == "example":
         if not bookings or not conversations or not checks:
             errors.append(f"{display}: example must include a sample booking, conversation, and availability check")
-        for folder in ("routines.yaml", "audit.jsonl", "setup-status.yaml"):
+        for folder in ("routines.yaml", "audit.jsonl", "setup-status.yaml", "x-sync.yaml"):
             if not (data_dir / folder).is_file():
                 errors.append(f"{display}: example missing data/{folder}")
     booking_schema = load_schema("booking.schema.json")
@@ -1163,6 +1469,37 @@ def validate_data(display, workspace, data_dir, business, inventory, catalog) ->
             errors.extend(validate_instance(routines, load_schema("routines.schema.json"), rel))
             errors.extend(find_forbidden(routines, rel))
             errors.extend(check_routines(rel, routines, bookings, business, fixture))
+    sync_path = data_dir / "x-sync.yaml"
+    if sync_path.is_file():
+        try:
+            sync = load_yaml(str(sync_path))
+        except YamlError as exc:
+            errors.append(str(exc))
+        else:
+            rel = f"{display}/data/x-sync.yaml"
+            errors.extend(validate_instance(sync, load_schema("x-sync.schema.json"), rel))
+            errors.extend(find_forbidden(sync, rel))
+            errors.extend(check_x_sync(rel, sync, business, conversations, fixture))
+    if business.get("mode") == "live":
+        if not sync_path.is_file():
+            errors.append(f"{display}: mode live requires data/x-sync.yaml")
+        polls = [
+            item
+            for item in ((routines or {}).get("items") or [] if isinstance(routines, dict) else [])
+            if isinstance(item, dict) and item.get("kind") == "x_poll" and item.get("status") == "scheduled"
+        ]
+        if not any(str(item.get("grok_routine_ref") or "").strip() for item in polls):
+            errors.append(f"{display}: mode live requires a scheduled x_poll routine with a grok_routine_ref")
+    routine_ids = set()
+    if isinstance(routines, dict) and isinstance(routines.get("items"), list):
+        routine_ids = {item.get("id") for item in routines["items"] if isinstance(item, dict)}
+    for path, booking in bookings.items():
+        for item in booking.get("reminders") or []:
+            if isinstance(item, dict) and item.get("routine_id") and item["routine_id"] not in routine_ids:
+                errors.append(
+                    f"{display}/{path.relative_to(workspace)}: reminder {item.get('id')} points at routine "
+                    f"{item['routine_id']}, which is not in data/routines.yaml"
+                )
     status_path = data_dir / "setup-status.yaml"
     if status_path.is_file():
         try:
@@ -1228,16 +1565,30 @@ def check_booking(rel, path, booking, business, inventory, offerings, sources) -
     approval = booking.get("owner_approval") if isinstance(booking.get("owner_approval"), dict) else {}
     if approval_required is True and approval.get("required") is not True:
         errors.append(f"{rel}: owner approval is required by business safety settings")
+    source = sources.get(booking.get("source_id"))
+    book_method = ((source or {}).get("book") or {}).get("method") if isinstance(source, dict) else None
+    if book_method == "handoff" and approval.get("required") is not True:
+        errors.append(f"{rel}: a handoff source always needs owner approval")
     status = booking.get("status")
     if status == "confirmed" and approval.get("required") is True and approval.get("status") != "approved":
         errors.append(f"{rel}: a confirmed booking needs owner_approval.status approved")
     if status == "pending_owner" and approval.get("status") != "pending":
         errors.append(f"{rel}: pending_owner bookings need owner_approval.status pending")
+    if approval.get("status") == "rejected" and status != "failed":
+        errors.append(f"{rel}: an owner rejection leaves the booking failed")
     if status == "no_show" and (booking.get("arrival") or {}).get("status") != "no_show":
         errors.append(f"{rel}: no_show status requires arrival.status no_show")
+    if status == "completed" and (booking.get("arrival") or {}).get("status") != "arrived":
+        errors.append(f"{rel}: completed status requires arrival.status arrived")
+    external = booking.get("external_reservation") if isinstance(booking.get("external_reservation"), dict) else {}
+    if status == "cancelled" and book_method == "handoff" and external.get("release_status") == "not_needed":
+        errors.append(f"{rel}: a cancelled handoff booking needs the owner to release it (release_status pending_owner or released)")
     reminders = booking.get("reminders") or []
-    if status in {"held_local", "pending_owner", "failed"} and reminders:
+    if status in {"held_local", "pending_owner", "failed", "expired"} and reminders:
         errors.append(f"{rel}: reminders start only after the booking is confirmed")
+    for index, item in enumerate(reminders):
+        if isinstance(item, dict) and item.get("status") != "skipped" and not item.get("routine_id"):
+            errors.append(f"{rel}: reminders[{index}] needs a routine_id unless it is skipped")
     if status == "confirmed":
         offsets = (business.get("reminders") or {}).get("offsets_before") or []
         found = [item.get("offset_before") for item in reminders if isinstance(item, dict)]
@@ -1292,10 +1643,12 @@ def check_conversation(rel, path, conversation, business, bookings, catalog) -> 
     if conversation.get("conversation_id") != f"x:{user_id}":
         errors.append(f"{rel}: conversation_id must be x:<x_user_id>")
     languages = (business.get("languages") or {}).get("customers") or []
-    for field in ("detected_language", "preferred_language"):
-        value = conversation.get(field)
-        if value not in languages and value not in ("", None):
-            errors.append(f"{rel}: {field} {value} is not an enabled customer language")
+    preferred = conversation.get("preferred_language")
+    if preferred not in languages and preferred not in ("", None):
+        errors.append(f"{rel}: preferred_language {preferred} is not an enabled customer language")
+    detected = conversation.get("detected_language")
+    if detected not in ("", None) and (not isinstance(detected, str) or LOCALE_RE.fullmatch(detected) is None):
+        errors.append(f"{rel}: detected_language must be a locale code such as en, ja, zh-TW, or ko")
     state = conversation.get("state")
     paused = conversation.get("ai_paused")
     if state == "human_paused" and paused is not True:
@@ -1304,12 +1657,18 @@ def check_conversation(rel, path, conversation, business, bookings, catalog) -> 
         errors.append(f"{rel}: ai_paused is only for human_paused")
     if paused is True and not str(conversation.get("paused_reason") or "").strip():
         errors.append(f"{rel}: paused_reason is required while AI is paused")
-    if state != "new" and conversation.get("disclosure_sent") is not True:
-        errors.append(f"{rel}: disclosure_sent must be true once the conversation leaves new")
     history = conversation.get("history") if isinstance(conversation.get("history"), list) else []
+    has_assistant = any(isinstance(item, dict) and item.get("role") == "assistant" for item in history)
+    if has_assistant and conversation.get("disclosure_sent") is not True:
+        errors.append(f"{rel}: disclosure_sent must be true once an assistant message exists")
+    if state not in ("new", "human_paused") and not has_assistant:
+        errors.append(f"{rel}: state {state} needs an assistant message; only a paused thread may have none")
     seen = set()
+    event_ids = set()
     previous = None
-    assistant_seen = False
+    dm_assistant_seen = False
+    history_outbound: dict[str, int] = {}
+    assistant_without_outbound = []
     for index, item in enumerate(history):
         if not isinstance(item, dict):
             continue
@@ -1322,11 +1681,27 @@ def check_conversation(rel, path, conversation, business, bookings, catalog) -> 
             if previous is not None and current < previous:
                 errors.append(f"{rel}: history is out of time order at {item.get('id')}")
             previous = current
-        if item.get("role") == "assistant" and not assistant_seen:
-            assistant_seen = True
-            errors.extend(check_first_disclosure(rel, item.get("text"), conversation, catalog))
-    if conversation.get("disclosure_sent") is True and not assistant_seen:
-        errors.append(f"{rel}: disclosure_sent true requires an assistant message in history")
+        event_id = item.get("x_event_id")
+        if event_id is not None:
+            if event_id in event_ids:
+                errors.append(f"{rel}: x_event_id {event_id} is stored twice; an X message is handled once")
+            event_ids.add(event_id)
+        outbound = item.get("outbound_id")
+        if outbound is not None:
+            history_outbound[outbound] = history_outbound.get(outbound, 0) + 1
+            if item.get("role") != "assistant":
+                errors.append(f"{rel}: only assistant messages carry an outbound_id ({item.get('id')})")
+        channel = item.get("channel") or conversation.get("channel")
+        if item.get("role") == "assistant":
+            if outbound is None:
+                assistant_without_outbound.append(item.get("id"))
+            if channel == "x_public":
+                errors.extend(check_public_reply(rel, item, catalog))
+            elif not dm_assistant_seen:
+                dm_assistant_seen = True
+                errors.extend(check_first_disclosure(rel, item.get("text"), conversation, business, catalog))
+    if conversation.get("disclosure_sent") is True and not dm_assistant_seen:
+        errors.append(f"{rel}: disclosure_sent true requires an assistant direct message in history")
     last_inbound = conversation.get("last_inbound_message_id")
     inbound_ids = [item.get("id") for item in history if isinstance(item, dict) and item.get("role") == "customer"]
     if last_inbound not in inbound_ids:
@@ -1336,27 +1711,146 @@ def check_conversation(rel, path, conversation, business, bookings, catalog) -> 
         known = {document.get("id") for document in bookings.values() if isinstance(document, dict)}
         if active not in known:
             errors.append(f"{rel}: active_booking_id does not match a booking file")
+    errors.extend(check_outbox(rel, conversation, set(inbound_ids), history_outbound, assistant_without_outbound))
+    errors.extend(check_x_conversation_flags(rel, conversation, business, bookings))
     if business.get("fixture") == "example" and conversation.get("fictional_sample") is not True:
         errors.append(f"{rel}: example conversation must set fictional_sample true")
     return errors
 
 
-def check_first_disclosure(rel: str, text: object, conversation: dict, catalog: dict) -> list[str]:
+def check_public_reply(rel: str, item: dict, catalog: dict) -> list[str]:
+    text = item.get("text")
     if not isinstance(text, str):
         return []
-    locale = conversation.get("preferred_language") or conversation.get("detected_language")
-    bucket = catalog.get("bodies", {}).get(locale) or {}
-    disclosure = bucket.get("ai_disclosure")
-    choice = bucket.get("ai_or_human")
-    if not isinstance(disclosure, str) or not isinstance(choice, str):
-        return [f"{rel}: cannot check disclosure because locale {locale} has no catalog"]
+    allowed = {
+        bucket.get("public_reply", "").strip()
+        for bucket in (catalog.get("bodies") or {}).values()
+        if isinstance(bucket, dict) and isinstance(bucket.get("public_reply"), str)
+    }
+    if text.strip() not in allowed:
+        return [f"{rel}: public assistant message {item.get('id')} must be exactly a catalog public_reply"]
+    return []
+
+
+def check_outbox(rel, conversation, customer_ids, history_outbound, assistant_without_outbound) -> list[str]:
+    outbox = conversation.get("outbox")
+    if not isinstance(outbox, list):
+        if history_outbound:
+            return [f"{rel}: history refers to outbound ids but the conversation has no outbox"]
+        return []
     errors = []
-    stripped = text.lstrip()
-    if not stripped.startswith(disclosure.strip()):
-        errors.append(f"{rel}: the first assistant message must start with ai_disclosure")
-    elif choice.strip() not in text or text.find(choice.strip()) < text.find(disclosure.strip()):
-        errors.append(f"{rel}: the first assistant message must include ai_or_human after the disclosure")
+    ids: dict[str, str] = {}
+    parts_seen = set()
+    open_turns = set()
+    answered: dict[str, set[str]] = {}
+    for index, item in enumerate(outbox):
+        if not isinstance(item, dict):
+            continue
+        outbound = item.get("id")
+        turn = item.get("turn")
+        status = item.get("status")
+        if outbound in ids:
+            errors.append(f"{rel}: duplicate outbox id {outbound}")
+        ids[outbound] = status
+        if (turn, item.get("part")) in parts_seen:
+            errors.append(f"{rel}: outbox turn {turn} has part {item.get('part')} twice")
+        parts_seen.add((turn, item.get("part")))
+        if isinstance(item.get("part"), int) and isinstance(item.get("parts"), int) and item["part"] > item["parts"]:
+            errors.append(f"{rel}: outbox {outbound} part is larger than parts")
+        replies_to = item.get("in_reply_to") if isinstance(item.get("in_reply_to"), list) else []
+        if item.get("kind") in {"reply", "public_reply"} and not replies_to:
+            errors.append(f"{rel}: outbox {outbound} must say which customer messages it answers")
+        for message_id in replies_to:
+            if message_id not in customer_ids:
+                errors.append(f"{rel}: outbox {outbound} answers {message_id}, which is not a customer message")
+        if status in OPEN_OUTBOX:
+            open_turns.add(turn)
+        if status == "sent":
+            if not item.get("sent_at"):
+                errors.append(f"{rel}: sent outbox {outbound} needs sent_at")
+            if history_outbound.get(outbound, 0) != 1:
+                errors.append(f"{rel}: sent outbox {outbound} must appear exactly once in history")
+            for message_id in replies_to:
+                answered.setdefault(message_id, set()).add(turn)
+        elif history_outbound.get(outbound):
+            errors.append(f"{rel}: history shows outbox {outbound} as delivered but its status is {status}")
+    if len(open_turns) > 1:
+        errors.append(f"{rel}: only one outbox turn may be open at a time ({sorted(open_turns)})")
+    for message_id, turns in sorted(answered.items()):
+        if len(turns) > 1:
+            errors.append(f"{rel}: customer message {message_id} was answered twice ({sorted(turns)})")
+    for outbound in history_outbound:
+        if outbound not in ids:
+            errors.append(f"{rel}: history refers to unknown outbox id {outbound}")
+    if outbox and assistant_without_outbound:
+        errors.append(f"{rel}: assistant messages need an outbound_id once an outbox exists ({assistant_without_outbound})")
     return errors
+
+
+def check_x_conversation_flags(rel, conversation, business, bookings) -> list[str]:
+    errors = []
+    opt_out = conversation.get("opt_out") if isinstance(conversation.get("opt_out"), dict) else {}
+    opted_out = opt_out.get("opted_out") is True
+    if opted_out and not opt_out.get("at"):
+        errors.append(f"{rel}: opt_out.at is required while opted out")
+    moderation = conversation.get("moderation") if isinstance(conversation.get("moderation"), dict) else {}
+    if moderation.get("status") in {"abusive", "automated_sender", "spam_suspected"} and conversation.get("ai_paused") is not True:
+        errors.append(f"{rel}: moderation {moderation.get('status')} requires the thread to be paused")
+    shop_id = (business.get("x") or {}).get("user_id") if isinstance(business.get("x"), dict) else None
+    customer_id = (conversation.get("customer") or {}).get("x_user_id")
+    dm_id = conversation.get("x_dm_conversation_id")
+    if dm_id and isinstance(shop_id, str) and isinstance(customer_id, str) and shop_id.isdigit() and customer_id.isdigit():
+        expected = "-".join(sorted((shop_id, customer_id), key=int))
+        if dm_id != expected:
+            errors.append(f"{rel}: x_dm_conversation_id must be {expected} (smaller id first)")
+    conversation_id = conversation.get("conversation_id")
+    for booking in bookings.values():
+        if not isinstance(booking, dict) or booking.get("conversation_id") != conversation_id:
+            continue
+        scheduled = [
+            item for item in booking.get("reminders") or [] if isinstance(item, dict) and item.get("status") == "scheduled"
+        ]
+        if not scheduled:
+            continue
+        if opted_out:
+            errors.append(f"{rel}: {booking.get('id')} still has scheduled reminders after the customer opted out")
+        if conversation.get("reminder_consent") is not True:
+            errors.append(f"{rel}: {booking.get('id')} has scheduled reminders but reminder_consent is not true")
+    return errors
+
+
+def reply_language(conversation: dict, business: dict) -> object:
+    languages = business.get("languages") if isinstance(business.get("languages"), dict) else {}
+    enabled = languages.get("customers") or []
+    if conversation.get("preferred_language") in enabled:
+        return conversation["preferred_language"]
+    if conversation.get("detected_language") in enabled:
+        return conversation["detected_language"]
+    return languages.get("customer_default")
+
+
+def check_first_disclosure(rel: str, text: object, conversation: dict, business: dict, catalog: dict) -> list[str]:
+    if not isinstance(text, str):
+        return []
+    locale = reply_language(conversation, business)
+    enabled = (business.get("languages") or {}).get("customers") or []
+    candidates = [locale] + [item for item in enabled if item != locale]
+    bodies = catalog.get("bodies", {})
+    if not isinstance(bodies.get(locale), dict):
+        return [f"{rel}: cannot check disclosure because locale {locale} has no catalog"]
+    stripped = text.lstrip()
+    for candidate in candidates:
+        bucket = bodies.get(candidate) or {}
+        disclosure = bucket.get("ai_disclosure")
+        choice = bucket.get("ai_or_human")
+        if not isinstance(disclosure, str) or not isinstance(choice, str):
+            continue
+        if not stripped.startswith(disclosure.strip()):
+            continue
+        if choice.strip() not in text or text.find(choice.strip()) < text.find(disclosure.strip()):
+            return [f"{rel}: the first assistant message must include ai_or_human after the disclosure"]
+        return []
+    return [f"{rel}: the first assistant message must start with ai_disclosure"]
 
 
 def check_availability_file(rel, path, check, offerings, sources, business, fixture) -> list[str]:
@@ -1404,6 +1898,11 @@ def check_routines(rel, routines, bookings, business, fixture) -> list[str]:
         if isinstance(run_at, str) and CIVIL_RE.fullmatch(run_at) and not valid_civil(run_at):
             errors.append(f"{rel}: routine {item.get('id')} run_at_local is not a real local time")
         kind = item.get("kind")
+        if kind == "x_poll":
+            errors.extend(check_poll_routine(rel, item, business))
+            continue
+        if item.get("repeat") == "interval" or "every_minutes" in item:
+            errors.append(f"{rel}: routine {item.get('id')} uses an interval, which is only for x_poll")
         if kind == "no_show_sweep":
             if item.get("repeat") != "daily":
                 errors.append(f"{rel}: no-show sweep must repeat daily")
@@ -1421,10 +1920,8 @@ def check_routines(rel, routines, bookings, business, fixture) -> list[str]:
         slot = booking.get("slot") or {}
         if item.get("offset_before") and valid_date(str(slot.get("date"))) and TIME_RE.fullmatch(str(slot.get("start") or "")):
             expected_run = subtract_offset(slot["date"], slot["start"], item["offset_before"])
-            if expected_run is not None and item.get("run_at_local") != expected_run:
-                errors.append(
-                    f"{rel}: routine {item.get('id')} must run at {expected_run} for offset {item.get('offset_before')}"
-                )
+            if expected_run is not None:
+                errors.extend(check_reminder_time(rel, item, expected_run, business))
         reminder = next(
             (
                 entry
@@ -1441,6 +1938,85 @@ def check_routines(rel, routines, bookings, business, fixture) -> list[str]:
                 errors.append(f"{rel}: reminder status does not match routine {item.get('id')}")
             if reminder.get("offset_before") != item.get("offset_before"):
                 errors.append(f"{rel}: reminder offset does not match routine {item.get('id')}")
+    return errors
+
+
+def check_poll_routine(rel: str, item: dict, business: dict) -> list[str]:
+    errors = []
+    name = item.get("id")
+    if item.get("repeat") != "interval":
+        errors.append(f"{rel}: x_poll routine {name} must repeat on an interval")
+    if "booking_id" in item or "offset_before" in item:
+        errors.append(f"{rel}: x_poll routine {name} must not point at a booking")
+    every = item.get("every_minutes")
+    if not isinstance(every, int):
+        errors.append(f"{rel}: x_poll routine {name} needs every_minutes")
+        return errors
+    poll = (business.get("x") or {}).get("poll") if isinstance(business.get("x"), dict) else None
+    if isinstance(poll, dict):
+        allowed = {poll.get("interval_minutes"), poll.get("quiet_interval_minutes")}
+        if every not in allowed:
+            errors.append(f"{rel}: x_poll routine {name} every_minutes must equal x.poll.interval_minutes or quiet_interval_minutes")
+    return errors
+
+
+def check_reminder_time(rel: str, item: dict, expected_run: str, business: dict) -> list[str]:
+    name = item.get("id")
+    run_at = item.get("run_at_local")
+    quiet = quiet_window(business)
+    expected = datetime.strptime(expected_run, "%Y-%m-%dT%H:%M:%S")
+    expected_quiet = quiet is not None and in_quiet(expected.hour * 60 + expected.minute, quiet)
+    if item.get("shifted_for_quiet_hours") is not True:
+        if run_at != expected_run:
+            return [f"{rel}: routine {name} must run at {expected_run} for offset {item.get('offset_before')}"]
+        if expected_quiet and item.get("status") == "scheduled":
+            return [f"{rel}: routine {name} at {expected_run} falls inside x.quiet_hours; move it earlier and set shifted_for_quiet_hours"]
+        return []
+    if not expected_quiet:
+        return [f"{rel}: routine {name} is marked shifted_for_quiet_hours but {expected_run} is not in quiet hours"]
+    if not isinstance(run_at, str) or not valid_civil(run_at):
+        return []
+    actual = datetime.strptime(run_at, "%Y-%m-%dT%H:%M:%S")
+    if not (expected - timedelta(hours=12) <= actual < expected):
+        return [f"{rel}: routine {name} shifted for quiet hours must run within 12 hours before {expected_run}"]
+    if in_quiet(actual.hour * 60 + actual.minute, quiet):
+        return [f"{rel}: routine {name} was shifted but still runs inside x.quiet_hours"]
+    return []
+
+
+def check_x_sync(rel: str, sync: object, business: dict, conversations: dict, fixture: object) -> list[str]:
+    if not isinstance(sync, dict):
+        return []
+    errors = []
+    if sync.get("status") == "rate_limited" and not sync.get("backoff_until"):
+        errors.append(f"{rel}: status rate_limited needs backoff_until")
+    lock = sync.get("lock") if isinstance(sync.get("lock"), dict) else {}
+    if bool(lock.get("holder")) != bool(lock.get("expires_at")):
+        errors.append(f"{rel}: a lease needs both a holder and expires_at, or neither")
+    acquired, expires = lock.get("acquired_at"), lock.get("expires_at")
+    if acquired and expires and valid_timestamp(acquired) and valid_timestamp(expires):
+        if datetime.fromisoformat(expires) <= datetime.fromisoformat(acquired):
+            errors.append(f"{rel}: lock.expires_at must be after acquired_at")
+    recent = sync.get("recent_event_ids") if isinstance(sync.get("recent_event_ids"), list) else []
+    if len(recent) != len(set(recent)):
+        errors.append(f"{rel}: recent_event_ids has duplicates")
+    limits = (business.get("x") or {}).get("limits") if isinstance(business.get("x"), dict) else None
+    sends = sync.get("sends") if isinstance(sync.get("sends"), dict) else {}
+    if isinstance(limits, dict):
+        for count, limit in (("count_15_min", "max_dm_sends_per_15_min"), ("count_day", "max_dm_sends_per_day")):
+            if isinstance(sends.get(count), int) and isinstance(limits.get(limit), int) and sends[count] > limits[limit]:
+                errors.append(f"{rel}: sends.{count} is over x.limits.{limit}")
+    watermark = sync.get("dm_watermark_event_id")
+    if watermark:
+        known = set(recent)
+        for conversation in conversations.values():
+            for item in (conversation.get("history") or []) + (conversation.get("outbox") or []):
+                if isinstance(item, dict) and item.get("x_event_id"):
+                    known.add(item["x_event_id"])
+        if watermark not in known:
+            errors.append(f"{rel}: dm_watermark_event_id must be an event that was recorded")
+    if fixture == "example" and sync.get("fictional_sample") is not True:
+        errors.append(f"{rel}: example x-sync must set fictional_sample true")
     return errors
 
 
@@ -1494,6 +2070,12 @@ def check_audit(rel: str, path: Path, bookings: dict, conversations: dict, fixtu
     errors = []
     booking_ids = {document.get("id") for document in bookings.values()}
     conversation_ids = {document.get("conversation_id") for document in conversations.values()}
+    outbound_ids = {
+        item.get("id")
+        for document in conversations.values()
+        for item in (document.get("outbox") or [])
+        if isinstance(item, dict)
+    }
     lines = path.read_text(encoding="utf-8").splitlines()
     if fixture == "example" and not any(line.strip() for line in lines):
         errors.append(f"{rel}: example audit log is empty")
@@ -1515,6 +2097,12 @@ def check_audit(rel: str, path: Path, bookings: dict, conversations: dict, fixtu
             errors.append(f"{rel}:{number}: bad actor")
         if not isinstance(item.get("action"), str) or re.fullmatch(r"[a-z0-9_.]+", item["action"]) is None:
             errors.append(f"{rel}:{number}: bad action")
+        elif item["action"].startswith("x.") and item["action"] not in X_AUDIT_ACTIONS:
+            errors.append(f"{rel}:{number}: unknown X action {item['action']} (see docs/x-channel.md Audit)")
+        if "x_event_id" in item and (not isinstance(item["x_event_id"], str) or not item["x_event_id"].isdigit()):
+            errors.append(f"{rel}:{number}: x_event_id must be a string of digits")
+        if "outbound_id" in item and item["outbound_id"] not in outbound_ids:
+            errors.append(f"{rel}:{number}: unknown outbound_id")
         if not isinstance(item.get("ts"), str) or not valid_timestamp(item["ts"]):
             errors.append(f"{rel}:{number}: bad ts")
         if "booking_id" in item and item["booking_id"] not in booking_ids:
@@ -1645,20 +2233,72 @@ def test_schema_and_mutations() -> list[str]:
         playbook_errors = validate_workspace(missing_playbook)
         if not any("playbook: file does not exist" in item for item in playbook_errors):
             errors.append("missing inventory playbook was accepted")
-        quiet = Path(tmp) / "quiet"
-        shutil.copytree(example, quiet)
-        conversation = quiet / "data" / "conversations" / "x_88001001.yaml"
-        conversation.write_text(
-            conversation.read_text(encoding="utf-8").replace(
-                "This instant reply is generated by AI, not typed by a person.",
-                "Hello, I am the owner.",
-                1,
+        for item in ("read_test", "x_poll"):
+            if not any(item in error for error in live_errors):
+                errors.append(f"live mode without {item} was accepted")
+        first = "data/conversations/x_88001001.yaml"
+        public = "data/conversations/x_88001006.yaml"
+        mutations = (
+            (
+                "a first reply without disclosure was accepted",
+                "ai_disclosure",
+                [(first, "This is the shop's AI assistant. This message was written by AI, not typed by a person.", "Hello, I am the owner.")],
             ),
-            encoding="utf-8",
+            (
+                "a generated public reply was accepted",
+                "public_reply",
+                [(public, "這是店家 AI 助理的自動回覆。為了保護您的個人資料，請改用私訊聯絡這個帳號，我們會在私訊繼續。請不要在這裡留下姓名或聯絡方式。", "12/20 下午還有空位，請告訴我姓名和電話。")],
+            ),
+            (
+                "a customer message answered twice was accepted",
+                "answered twice",
+                [(first, "    in_reply_to:\n      - m-customer-2\n", "    in_reply_to:\n      - m-customer-1\n")],
+            ),
+            (
+                "reminders after an opt-out were accepted",
+                "opted out",
+                [(first, 'opted_out: false\n  at: ""', 'opted_out: true\n  at: "2026-11-30T12:08:00+09:00"')],
+            ),
+            (
+                "a lease without an expiry was accepted",
+                "lease",
+                [("data/x-sync.yaml", 'holder: ""', 'holder: "poll-run-1"')],
+            ),
+            (
+                "a reminder inside quiet hours was accepted",
+                "quiet_hours",
+                [("business.yaml", '    start: "22:00"\n    end: "08:00"', '    start: "11:00"\n    end: "13:00"')],
+            ),
+            (
+                "auto_send live without the Automated label was accepted",
+                "Automated label",
+                [
+                    ("business.yaml", "mode: dry_run", "mode: live"),
+                    ("business.yaml", "send_mode: owner_approves_each", "send_mode: auto_send"),
+                    ("business.yaml", "    status: set\n", "    status: not_set\n"),
+                ],
+            ),
         )
-        quiet_errors = validate_workspace(quiet)
-        if not any("ai_disclosure" in item for item in quiet_errors):
-            errors.append("a first reply without disclosure was accepted")
+        for index, (message, needle, edits) in enumerate(mutations):
+            copy_dir = Path(tmp) / f"mutation-{index}"
+            shutil.copytree(example, copy_dir)
+            applied = True
+            for relative, old, new in edits:
+                target = copy_dir / relative
+                body = target.read_text(encoding="utf-8")
+                if old not in body:
+                    applied = False
+                    errors.append(f"self-test could not apply mutation for: {message}")
+                    break
+                target.write_text(body.replace(old, new, 1), encoding="utf-8")
+            if applied and not any(needle in item for item in validate_workspace(copy_dir)):
+                errors.append(message)
+    if weighted_length("日本語abc https://example.com/a") != 33:
+        errors.append("weighted_length does not match X's counting")
+    if find_forbidden({"x_event_id": "1863000000000000101"}, "$"):
+        errors.append("an X snowflake id was mistaken for a card number")
+    if not find_forbidden({"text": "4111 1111 1111 1111"}, "$"):
+        errors.append("a card number in free text was accepted")
     return errors
 
 

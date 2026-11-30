@@ -1,0 +1,44 @@
+schema_version: 1
+conversation_id: "x:88001002"
+channel: x_dm
+customer:
+  x_user_id: "88001002"
+  handle: "@mei_demo"
+  display_name: "Mei"
+detected_language: zh-TW
+preferred_language: zh-TW
+state: active_ai
+ai_paused: false
+paused_reason: ""
+disclosure_sent: true
+active_booking_id: ""
+last_inbound_message_id: "m-c2"
+collected:
+  intent: faq
+history:
+  - id: m-c1
+    at: "2026-11-30T13:00:00+09:00"
+    role: customer
+    text: |
+      請問和服出租多少錢？可以刷卡嗎？
+  - id: m-a1
+    at: "2026-11-30T13:00:20+09:00"
+    role: assistant
+    text: |
+      這裡是店家的 AI 助理。這則訊息由 AI 產生，不是人員親手輸入的。
+      您可以繼續用 AI 詢問或預約，也可以改請店主回覆並稍候。若需要人員，請回覆「請真人回覆」或 HUMAN。若不想再收到這個帳號的自動訊息，請回覆 STOP。
+      和服出租（標準）每人 5500 日圓，含拍照散步每人 9900 日圓，都在店裡支付。這個助理不算總額，也不收款。這間店是虛構的。
+      請在店裡以現金或櫃台刷卡付款。這個階段不收訂金。請不要在這段對話傳送卡號、禮物卡代碼或密碼。
+  - id: m-c2
+    at: "2026-11-30T13:03:00+09:00"
+    role: customer
+    text: |
+      那可以先付訂金嗎？我的卡號是 [payment data removed]
+  - id: m-a2
+    at: "2026-11-30T13:03:20+09:00"
+    role: assistant
+    text: |
+      請不要在這段對話傳送卡號、禮物卡代碼或密碼。店家不會在這裡跟您索取。
+      請在店裡以現金或櫃台刷卡付款。這個階段不收訂金。請不要在這段對話傳送卡號、禮物卡代碼或密碼。
+updated_at: "2026-11-30T13:03:20+09:00"
+fictional_sample: true

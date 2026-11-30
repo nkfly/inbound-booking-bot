@@ -53,13 +53,15 @@ docs/runtime.md              受信メッセージごとの手順
 docs/inventory.md            ブラウザ、API、カレンダーでの確認
 docs/data-model.md           エージェントが保つファイル
 docs/safety.md               表示、個人情報、キャンセル料、Xの規則
-docs/x-channel.md            コネクタの権限
+docs/x-channel.md            Xの受信、送信、制限、ルール
 docs/roadmap.md              フェーズ2のデポジット（未実装）
+docs/walkthroughs/           設定と会話の実例
 config/schemas/              JSONスキーマ
 config/templates/            コピーして使う空の設定
 templates/messages/          お客様と店舗への文面（en, ja, zh-TW）
 templates/setup/             同じ言語のセットアップ文面
 examples/kyoto-kimono/       架空のドライラン店舗
+examples/tokyo-salon/        実例で使った架空のサロン
 tools/validate.py            標準ライブラリだけの検証
 ```
 
@@ -67,13 +69,13 @@ tools/validate.py            標準ライブラリだけの検証
 
 ## 例を試す
 
-[examples/kyoto-kimono](examples/kyoto-kimono/README.md) は、京都の架空の着物店です。ドライランのままにしてください。
+[examples/kyoto-kimono](examples/kyoto-kimono/README.md) は京都の架空の着物店、[examples/tokyo-salon](examples/tokyo-salon/README.md) は東京の架空のヘアサロンです。どちらもドライランのままにしてください。設定と客とのやり取りの流れは [docs/walkthroughs](docs/walkthroughs/README.md) にあります（英語）。
 
 ```bash
 python3 tools/validate.py
 ```
 
-枠組み、両方の文面、空のひな形、例、いくつかの失敗ケースを検証します。追加のパッケージは要りません。
+枠組み、両方の文面、空のひな形、すべての例、文書に出てくるファイル名と項目名、いくつかの失敗ケースを検証します。追加のパッケージは要りません。
 
 ## 安全面の要点
 

@@ -60,6 +60,38 @@
         "special_requests": {"type": "string"}
       }
     },
+    "x_dm_conversation_id": {"type": "string", "pattern": "^[0-9]{2,20}-[0-9]{2,20}$"},
+    "reminder_consent": {"type": "boolean"},
+    "opt_out": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["opted_out", "at"],
+      "properties": {
+        "opted_out": {"type": "boolean"},
+        "at": {"$ref": "#/$defs/optional_timestamp"},
+        "resumed_at": {"$ref": "#/$defs/optional_timestamp"}
+      }
+    },
+    "moderation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": {"type": "string", "enum": ["none", "spam_suspected", "abusive", "automated_sender"]},
+        "at": {"$ref": "#/$defs/optional_timestamp"},
+        "note": {"type": "string"}
+      }
+    },
+    "delivery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": {"type": "string", "enum": ["ok", "undeliverable", "unreadable"]},
+        "reason": {"type": "string"},
+        "at": {"$ref": "#/$defs/optional_timestamp"}
+      }
+    },
     "history": {
       "type": "array",
       "minItems": 1,
@@ -69,19 +101,74 @@
         "required": ["id", "at", "role", "text"],
         "properties": {
           "id": {"type": "string", "minLength": 1},
-          "at": {
-            "type": "string",
-            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$"
-          },
+          "at": {"$ref": "#/$defs/timestamp"},
           "role": {"type": "string", "enum": ["customer", "assistant", "owner", "system"]},
-          "text": {"type": "string", "minLength": 1}
+          "text": {"type": "string", "minLength": 1},
+          "channel": {"type": "string", "enum": ["x_dm", "x_public"]},
+          "x_event_id": {"$ref": "#/$defs/x_id"},
+          "outbound_id": {"$ref": "#/$defs/outbound_id"},
+          "edited_by_owner": {"type": "boolean"},
+          "no_reply_reason": {
+            "type": "string",
+            "enum": [
+              "coalesced",
+              "paused",
+              "opted_out",
+              "spam",
+              "abuse",
+              "automated_sender",
+              "unreadable",
+              "group",
+              "owner_command",
+              "no_reply_needed"
+            ]
+          }
         }
       }
     },
-    "updated_at": {
+    "outbox": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "turn", "in_reply_to", "kind", "part", "parts", "status", "created_at"],
+        "properties": {
+          "id": {"$ref": "#/$defs/outbound_id"},
+          "turn": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
+          "in_reply_to": {"type": "array", "items": {"type": "string", "minLength": 1}},
+          "kind": {"type": "string", "enum": ["reply", "public_reply", "reminder", "notice"]},
+          "part": {"type": "integer", "minimum": 1, "maximum": 5},
+          "parts": {"type": "integer", "minimum": 1, "maximum": 5},
+          "status": {
+            "type": "string",
+            "enum": ["queued", "sending", "drafted", "sent", "discarded", "expired", "failed", "unknown", "superseded"]
+          },
+          "send_mode": {"type": "string", "enum": ["owner_approves_each", "auto_send"]},
+          "templates": {"type": "array", "items": {"type": "string", "pattern": "^[a-z_]+$"}},
+          "text": {"type": "string"},
+          "created_at": {"$ref": "#/$defs/timestamp"},
+          "updated_at": {"$ref": "#/$defs/timestamp"},
+          "attempted_at": {"$ref": "#/$defs/timestamp"},
+          "sent_at": {"$ref": "#/$defs/timestamp"},
+          "x_event_id": {"$ref": "#/$defs/x_id"},
+          "edited_by_owner": {"type": "boolean"},
+          "error": {"type": "string", "pattern": "^[a-z0-9_.-]*$"}
+        }
+      }
+    },
+    "updated_at": {"$ref": "#/$defs/timestamp"},
+    "fictional_sample": {"type": "boolean"}
+  },
+  "$defs": {
+    "timestamp": {
       "type": "string",
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$"
     },
-    "fictional_sample": {"type": "boolean"}
+    "optional_timestamp": {
+      "type": "string",
+      "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2}))$"
+    },
+    "x_id": {"type": "string", "pattern": "^[0-9]{1,20}$"},
+    "outbound_id": {"type": "string", "pattern": "^out-[A-Za-z0-9_-]+$"}
   }
 }

@@ -53,13 +53,15 @@ docs/runtime.md              每一則進來的訊息要做什麼
 docs/inventory.md            用瀏覽器、API 或日曆查空位
 docs/data-model.md           代理程式保存的檔案
 docs/safety.md               揭露、個人資料、取消費、X 規則
-docs/x-channel.md            連接器權限
+docs/x-channel.md            X 的接收、發送、限制與規則
 docs/roadmap.md              第二階段的訂金（尚未實作）
+docs/walkthroughs/           設定與對話的實際範例
 config/schemas/              JSON schema
 config/templates/            複製後填寫的空白設定
 templates/messages/          給客人與店主的文字（en、ja、zh-TW）
 templates/setup/             同樣語言的設定提示
 examples/kyoto-kimono/       虛構的演練店家
+examples/tokyo-salon/        範例紀錄中的虛構美髮沙龍
 tools/validate.py            只用標準函式庫的檢查
 ```
 
@@ -67,13 +69,13 @@ tools/validate.py            只用標準函式庫的檢查
 
 ## 試用範例
 
-[examples/kyoto-kimono](examples/kyoto-kimono/README.md) 是京都的一間虛構和服店。請讓它維持在演練模式。
+[examples/kyoto-kimono](examples/kyoto-kimono/README.md) 是京都的一間虛構和服店，[examples/tokyo-salon](examples/tokyo-salon/README.md) 是東京的一間虛構美髮沙龍。兩者都請維持在演練模式。設定過程與客人對話的逐步紀錄在 [docs/walkthroughs](docs/walkthroughs/README.md)（英文）。
 
 ```bash
 python3 tools/validate.py
 ```
 
-這會檢查框架、兩組文案、空白範本、範例，以及幾個應該失敗的案例。不需要第三方套件。
+這會檢查框架、兩組文案、空白範本、所有範例、文件裡提到的檔名與欄位名稱，以及幾個應該失敗的案例。不需要第三方套件。
 
 ## 安全摘要
 
