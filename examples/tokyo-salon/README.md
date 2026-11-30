@@ -9,6 +9,8 @@ What it shows that the Kyoto example does not:
 - one stylist per guest (`unit_kind: staff`, `party_size_max: 1`)
 - reminders answered, unanswered, and answered with a cancel; a late notice; an arrival; a no-show the owner confirms
 - a Japanese customer on a shop that did not enable Japanese, and an abusive first message
+- every X message as a draft the owner sent (`x.send_mode: owner_approves_each`), with an `outbox` in each conversation, the `x_poll` routine, and `data/x-sync.yaml`
+- public replies off, so mentions are never read
 
 | Conversation | Booking |
 | --- | --- |
