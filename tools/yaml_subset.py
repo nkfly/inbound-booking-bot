@@ -312,7 +312,7 @@ def strip_comment(text: str) -> str:
 def unescape_double(text: str, line: int, name: str) -> str:
     out: list[str] = []
     index = 0
-    escapes = {'"': '"', "\\": "\\", "n": "\n", "t": "\t", "/": "/"}
+    escapes = {'b': "\b", 'f': "\f", 'r': "\r", '"': '"', "\\": "\\", "n": "\n", "t": "\t", "/": "/"}
     while index < len(text):
         char = text[index]
         if char != "\\":
@@ -322,6 +322,10 @@ def unescape_double(text: str, line: int, name: str) -> str:
         if index + 1 >= len(text):
             raise YamlError("dangling escape in double-quoted string", line, name)
         nxt = text[index + 1]
+        if nxt == "u" and re.fullmatch(r"[0-9a-fA-F]{4}", text[index + 2:index + 6]):
+            out.append(chr(int(text[index + 2:index + 6], 16)))
+            index += 6
+            continue
         if nxt not in escapes:
             raise YamlError(f"unsupported escape \\{nxt}", line, name)
         out.append(escapes[nxt])

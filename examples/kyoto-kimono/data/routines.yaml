@@ -12,7 +12,7 @@ items:
     grok_routine_ref: ""
     instruction: |
       Fictional dry_run sample. Do not send Telegram messages and do not touch a website.
-      If this workspace is ever live and BK-2026-0001 is still confirmed, send the reminder template in the customer language in the customer's Telegram chat, then mark this routine sent.
+      A live routine would queue the reminder under the shared lease when the booking is still confirmed.
       If the customer does not reply, notify the owner and do not cancel automatically.
   - id: BK-2026-0001-2h
     kind: reminder
@@ -25,7 +25,7 @@ items:
     grok_routine_ref: ""
     instruction: |
       Fictional dry_run sample for the two-hour reminder of BK-2026-0001. Do not send a message from this example workspace.
-      A live routine would send the reminder template in the customer's Telegram chat only when the booking is still confirmed.
+      A live routine would queue the reminder under the shared lease when the booking is still confirmed.
   - id: telegram-poll
     kind: telegram_poll
     run_at_local: "2026-12-01T08:00:00"
@@ -36,7 +36,7 @@ items:
     grok_routine_ref: ""
     instruction: |
       Fictional dry_run sample. Do not call the Telegram Bot API and do not send Telegram messages from this example workspace.
-      A live poll follows docs/telegram-channel.md Inbound discovery: gate on mode and the telegram-sync status and backoff, take the lease, call getUpdates with offset = last_update_id + 1 and allowed_updates ["message"], keep private chats from people only, handle new messages oldest first with docs/runtime.md, move last_update_id only past recorded or ignored updates, then release the lease and append telegram.polled.
+      A live poll acquires the shared lease, journals and commits pending updates before advancing the offset, then dispatches eligible outbox items as described in docs/telegram-channel.md.
       Call the Bot API only with python3 tools/telegram_api.py, which reads TELEGRAM_BOT_TOKEN itself. Never print, log, or write the token.
   - id: daily-no-show-sweep
     kind: no_show_sweep
@@ -47,7 +47,7 @@ items:
     grok_routine_ref: ""
     instruction: |
       Fictional dry_run sample. Do not message anyone.
-      A live daily sweep follows Daily sweep in docs/runtime.md: it expires old holds, completes arrived visits, and, because auto_mark_no_show is false, asks the owner with owner_arrival_unmarked instead of marking a no-show itself. It never charges a fee.
+      A live daily sweep uses the shared lease and follows Daily sweep in docs/runtime.md: it expires old holds, completes arrived visits, and, because auto_mark_no_show is false, asks the owner with owner_arrival_unmarked instead of marking a no-show itself. It never charges a fee.
   - id: BK-2026-0002-24h
     kind: reminder
     booking_id: BK-2026-0002
@@ -65,12 +65,13 @@ items:
       Booking: BK-2026-0002
       Offset: 24h
       Read AGENT.md, docs/runtime.md, and docs/telegram-channel.md in the framework. If mode is not live, stop.
+      Acquire the shared Telegram lease before inspecting or writing state. Journal updates already pending are handled by the poll.
       If the booking status is not confirmed, or the visit has started, mark this routine skipped and stop.
-      If the customer opted out, reminder_consent is not true, the conversation has ai_paused true, or the telegram-sync status is not ok, or the conversation's delivery status is not ok, mark this routine skipped, tell the owner, and stop.
-      If outbox item out-reminder-BK-2026-0002-24h-1 already exists, do not send again; reconcile it and stop.
+      If stopped, globally or individually paused, lacking reminder consent, or delivery is unavailable, mark this reminder skipped, tell the owner, and stop.
+      If outbox item out-reminder-<routine id>-1 already exists, do not send again; reconcile it and stop.
       If an earlier reminder for this booking is still sent with no customer reply, set it no_reply and send owner_reminder_no_reply.
-      Send the reminder template in the customer's language in the customer's Telegram chat only, through the outbox and telegram.send_mode, with tools/telegram_api.py. Never print the TELEGRAM_BOT_TOKEN value. {place} is the FAQ access answer in that language.
-      Append audit.jsonl and set the routine and the reminder to sent once the message is marked sent.
+      Commit the reminder text in the customer's language to the outbox under telegram.send_mode. {place} is the FAQ access answer in that language. Release the lease.
+      The next caught-up poll can dispatch it. Reconcile the routine and the reminder from the sent outbox record. Never send the same reminder again.
       Do not cancel if they stay silent.
   - id: BK-2026-0002-2h
     kind: reminder
@@ -89,10 +90,11 @@ items:
       Booking: BK-2026-0002
       Offset: 2h
       Read AGENT.md, docs/runtime.md, and docs/telegram-channel.md in the framework. If mode is not live, stop.
+      Acquire the shared Telegram lease before inspecting or writing state. Journal updates already pending are handled by the poll.
       If the booking status is not confirmed, or the visit has started, mark this routine skipped and stop.
-      If the customer opted out, reminder_consent is not true, the conversation has ai_paused true, or the telegram-sync status is not ok, or the conversation's delivery status is not ok, mark this routine skipped, tell the owner, and stop.
-      If outbox item out-reminder-BK-2026-0002-2h-1 already exists, do not send again; reconcile it and stop.
+      If stopped, globally or individually paused, lacking reminder consent, or delivery is unavailable, mark this reminder skipped, tell the owner, and stop.
+      If outbox item out-reminder-<routine id>-1 already exists, do not send again; reconcile it and stop.
       If an earlier reminder for this booking is still sent with no customer reply, set it no_reply and send owner_reminder_no_reply.
-      Send the reminder template in the customer's language in the customer's Telegram chat only, through the outbox and telegram.send_mode, with tools/telegram_api.py. Never print the TELEGRAM_BOT_TOKEN value. {place} is the FAQ access answer in that language.
-      Append audit.jsonl and set the routine and the reminder to sent once the message is marked sent.
+      Commit the reminder text in the customer's language to the outbox under telegram.send_mode. {place} is the FAQ access answer in that language. Release the lease.
+      The next caught-up poll can dispatch it. Reconcile the routine and the reminder from the sent outbox record. Never send the same reminder again.
       Do not cancel if they stay silent.

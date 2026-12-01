@@ -6,6 +6,7 @@ Uses only the Python standard library. Run from anywhere:
     python3 tools/validate.py
     python3 tools/validate.py examples/kyoto-kimono
     python3 tools/validate.py --self-test
+    python3 tools/validate.py --ready WORKSPACE
 
 No arguments check the framework tree, message and setup catalogs, references
 in the docs, the blank template workspace, every example under examples/, and
@@ -90,6 +91,7 @@ REQUIRED_FILES = [
     "tools/validate.py",
     "tools/yaml_subset.py",
     "tools/telegram_api.py",
+    "tools/telegram_state.py",
 ]
 
 # Setup entry path: everything an agent reads before the first owner question.
@@ -258,6 +260,7 @@ TELEGRAM_AUDIT_ACTIONS = {
     "telegram.degraded",
     "telegram.unauthorized",
     "telegram.conflict",
+    "telegram.forbidden",
     "telegram.recovered",
     "telegram.paused_all",
     "telegram.released_all",
@@ -285,7 +288,7 @@ DOC_PATH_PREFIXES = ("docs/", "config/", "templates/", "examples/", "tools/")
 DOC_ROOT_FILES = {"AGENT.md", "README.md", "README.ja.md", "README.zh-TW.md", "LICENSE", "framework.yaml"}
 SNAKE_RE = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$")
 BACKTICK_RE = re.compile(r"`([^`\n]+)`")
-DOC_KEY_ALLOWLIST = {"api_key", "access_token", "card_number", "user_id"}
+DOC_KEY_ALLOWLIST = {"api_key", "access_token", "card_number", "user_id", "issued_at"}
 # Telegram Bot API names the docs may quote in backticks.
 TELEGRAM_API_TERMS = {
     "allowed_updates",
@@ -323,11 +326,17 @@ def main(argv: list[str]) -> int:
         if "--self-test" in args:
             errors.extend(prefix("self-test", self_test()))
             args = [arg for arg in args if arg != "--self-test"]
-        for arg in args:
-            if arg.startswith("-"):
-                errors.append(f"unknown argument {arg}")
-                continue
-            errors.extend(validate_workspace(Path(arg)))
+        if args[:1] == ["--ready"]:
+            if len(args) != 2:
+                errors.append("usage: validate.py --ready WORKSPACE")
+            else:
+                errors.extend(validate_workspace(Path(args[1]), ready=True))
+        else:
+            for arg in args:
+                if arg.startswith("-"):
+                    errors.append(f"unknown argument {arg}")
+                    continue
+                errors.extend(validate_workspace(Path(arg)))
     if errors:
         for error in errors:
             print(error)
@@ -1052,7 +1061,7 @@ def bad_key(key: str) -> bool:
     return any(part.replace("_", "") in norm for part in FORBIDDEN_KEY_PARTS)
 
 
-def validate_workspace(path: Path) -> list[str]:
+def validate_workspace(path: Path, *, ready=False, live_only=False) -> list[str]:
     workspace = path if path.is_absolute() else (Path.cwd() / path).resolve()
     display = str(path)
     errors: list[str] = []
@@ -1080,6 +1089,14 @@ def validate_workspace(path: Path) -> list[str]:
         errors.extend(validate_instance(documents[filename], schema, f"{display}/{filename}"))
         errors.extend(find_forbidden(documents[filename], f"{display}/{filename}"))
     business = documents["business.yaml"]
+    if live_only and (
+        not isinstance(business, dict) or business.get("mode") != "live" or business.get("fixture") != "owner"
+    ):
+        return errors + [f"{display}: send requires mode live and fixture owner"]
+    if ready:
+        if not isinstance(business, dict) or business.get("mode") != "dry_run":
+            return errors + [f"{display}: --ready expects an owner workspace still in dry_run"]
+        business = dict(business, mode="live")
     inventory = documents["inventory.yaml"]
     faq = documents["faq.yaml"]
     handoff = documents["handoff.yaml"]
@@ -1707,11 +1724,18 @@ def validate_data(display, workspace, data_dir, business, inventory, catalog) ->
         errors.extend(validate_instance(booking, booking_schema, rel))
         errors.extend(find_forbidden(booking, rel))
         errors.extend(check_booking(rel, path, booking, business, inventory, offerings, sources))
+    recorded_updates = set()
     for path, conversation in conversations.items():
         rel = f"{display}/{path.relative_to(workspace)}"
         errors.extend(validate_instance(conversation, conversation_schema, rel))
         errors.extend(find_forbidden(conversation, rel))
         errors.extend(check_conversation(rel, path, conversation, business, bookings, catalog))
+        for item in conversation.get("history") or []:
+            update_id = item.get("update_id") if isinstance(item, dict) else None
+            if type(update_id) is int:
+                if update_id in recorded_updates:
+                    errors.append(f"{rel}: update_id {update_id} is stored twice across Telegram history")
+                recorded_updates.add(update_id)
     for path, check in checks.items():
         rel = f"{display}/{path.relative_to(workspace)}"
         errors.extend(validate_instance(check, check_schema, rel))
@@ -1730,6 +1754,7 @@ def validate_data(display, workspace, data_dir, business, inventory, catalog) ->
             errors.extend(find_forbidden(routines, rel))
             errors.extend(check_routines(rel, routines, bookings, business, fixture))
     sync_path = data_dir / "telegram-sync.yaml"
+    sync = None
     if sync_path.is_file():
         try:
             sync = load_yaml(str(sync_path))
@@ -1737,19 +1762,34 @@ def validate_data(display, workspace, data_dir, business, inventory, catalog) ->
             errors.append(str(exc))
         else:
             rel = f"{display}/data/telegram-sync.yaml"
-            errors.extend(validate_instance(sync, load_schema("telegram-sync.schema.json"), rel))
+            schema_errors = validate_instance(sync, load_schema("telegram-sync.schema.json"), rel)
+            errors.extend(schema_errors)
             errors.extend(find_forbidden(sync, rel))
-            errors.extend(check_telegram_sync(rel, sync, business, conversations, fixture))
+            if not schema_errors:
+                errors.extend(check_telegram_sync(rel, sync, business, conversations, fixture))
     if business.get("mode") == "live":
         if not sync_path.is_file():
             errors.append(f"{display}: mode live requires data/telegram-sync.yaml")
-        polls = [
-            item
-            for item in ((routines or {}).get("items") or [] if isinstance(routines, dict) else [])
-            if isinstance(item, dict) and item.get("kind") == "telegram_poll" and item.get("status") == "scheduled"
-        ]
-        if not any(str(item.get("grok_routine_ref") or "").strip() for item in polls):
-            errors.append(f"{display}: mode live requires a scheduled telegram_poll routine with a grok_routine_ref")
+        items = routines.get("items", []) if isinstance(routines, dict) else []
+        for kind in ("telegram_poll", "no_show_sweep"):
+            scheduled = [item for item in items or [] if isinstance(item, dict)
+                         and item.get("kind") == kind and item.get("status") == "scheduled"]
+            if len(scheduled) != 1 or not str(scheduled[0].get("grok_routine_ref") or "").strip():
+                errors.append(f"{display}: mode live requires exactly one scheduled {kind} routine with a grok_routine_ref")
+    journal_path = data_dir / "telegram-journal.json"
+    if journal_path.is_file():
+        try:
+            journal = load_json(journal_path)
+            rel = f"{display}/data/telegram-journal.json"
+            schema_errors = validate_instance(journal, load_schema("telegram-journal.schema.json"), rel)
+            errors.extend(schema_errors)
+            errors.extend(find_forbidden(journal, rel))
+            if not schema_errors:
+                errors.extend(check_telegram_journal(rel, journal, sync, business, recorded_updates))
+        except (OSError, ValueError) as exc:
+            errors.append(f"{display}: invalid Telegram journal ({exc})")
+    elif business.get("mode") == "live" or fixture in {"template", "example"}:
+        errors.append(f"{display}: missing data/telegram-journal.json")
     routine_ids = set()
     if isinstance(routines, dict) and isinstance(routines.get("items"), list):
         routine_ids = {item.get("id") for item in routines["items"] if isinstance(item, dict)}
@@ -1770,6 +1810,8 @@ def validate_data(display, workspace, data_dir, business, inventory, catalog) ->
             rel = f"{display}/data/setup-status.yaml"
             errors.extend(validate_instance(status, load_schema("setup-status.schema.json"), rel))
             errors.extend(check_setup_status(rel, status, business))
+    elif business.get("mode") == "live":
+        errors.append(f"{display}: mode live requires data/setup-status.yaml")
     audit_path = data_dir / "audit.jsonl"
     if audit_path.is_file():
         errors.extend(check_audit(f"{display}/data/audit.jsonl", audit_path, bookings, conversations, fixture))
@@ -1930,10 +1972,11 @@ def check_conversation(rel, path, conversation, business, bookings, catalog) -> 
     has_assistant = any(isinstance(item, dict) and item.get("role") == "assistant" for item in history)
     if has_assistant and conversation.get("disclosure_sent") is not True:
         errors.append(f"{rel}: disclosure_sent must be true once an assistant message exists")
-    if state not in ("new", "human_paused") and not has_assistant:
-        errors.append(f"{rel}: state {state} needs an assistant message; only a paused thread may have none")
+    if business.get("mode") != "live" and state not in ("new", "human_paused", "closed") and not has_assistant:
+        errors.append(f"{rel}: state {state} needs an assistant message in a rehearsal transcript")
     seen = set()
     event_ids = set()
+    telegram_message_ids = set()
     previous = None
     assistant_seen = False
     history_outbound: dict[str, int] = {}
@@ -1951,7 +1994,15 @@ def check_conversation(rel, path, conversation, business, bookings, catalog) -> 
                 errors.append(f"{rel}: history is out of time order at {item.get('id')}")
             previous = current
         update_id = item.get("update_id")
-        if update_id is not None:
+        message_id = item.get("telegram_message_id")
+        if business.get("mode") == "live" and item.get("role") == "customer":
+            if type(update_id) is not int or type(message_id) is not int:
+                errors.append(f"{rel}: live inbound Telegram history needs update_id and telegram_message_id ({item.get('id')})")
+        if type(message_id) is int:
+            if message_id in telegram_message_ids:
+                errors.append(f"{rel}: duplicate telegram_message_id {message_id} in the same chat")
+            telegram_message_ids.add(message_id)
+        if type(update_id) is int:
             if item.get("role") != "customer":
                 errors.append(f"{rel}: only customer messages carry an update_id ({item.get('id')})")
             if update_id in event_ids:
@@ -1983,7 +2034,7 @@ def check_conversation(rel, path, conversation, business, bookings, catalog) -> 
     for item in conversation.get("outbox") or []:
         if isinstance(item, dict) and isinstance(item.get("text"), str) and item.get("kind") != "owner_message":
             errors.extend(check_customer_text(rel, item.get("id"), item["text"], conversation, business, catalog))
-    errors.extend(check_outbox(rel, conversation, set(inbound_ids), history_outbound, assistant_without_outbound))
+    errors.extend(check_outbox(rel, conversation, set(inbound_ids), history_outbound, assistant_without_outbound, business))
     errors.extend(check_conversation_flags(rel, conversation, business, bookings))
     if business.get("fixture") == "example" and conversation.get("fictional_sample") is not True:
         errors.append(f"{rel}: example conversation must set fictional_sample true")
@@ -2009,7 +2060,7 @@ def check_customer_text(rel: str, item_id: object, text: object, conversation: d
     return errors
 
 
-def check_outbox(rel, conversation, customer_ids, history_outbound, assistant_without_outbound) -> list[str]:
+def check_outbox(rel, conversation, customer_ids, history_outbound, assistant_without_outbound, business) -> list[str]:
     outbox = conversation.get("outbox")
     if not isinstance(outbox, list):
         if history_outbound:
@@ -2020,6 +2071,14 @@ def check_outbox(rel, conversation, customer_ids, history_outbound, assistant_wi
     parts_seen = set()
     open_turns = set()
     answered: dict[str, set[str]] = {}
+    live = business.get("mode") == "live"
+    history_by_outbound = {
+        entry["outbound_id"]: entry for entry in conversation.get("history") or []
+        if isinstance(entry, dict) and isinstance(entry.get("outbound_id"), str)
+    }
+    history_by_id = {entry["id"]: entry for entry in conversation.get("history") or []
+                     if isinstance(entry, dict) and isinstance(entry.get("id"), str)}
+    ack_episodes = set()
     for index, item in enumerate(outbox):
         if not isinstance(item, dict):
             continue
@@ -2042,7 +2101,21 @@ def check_outbox(rel, conversation, customer_ids, history_outbound, assistant_wi
                 errors.append(f"{rel}: outbox {outbound} answers {message_id}, which is not a customer message")
         if status in OPEN_OUTBOX:
             open_turns.add(turn)
+        if status == "sending" and not item.get("attempted_at"):
+            errors.append(f"{rel}: sending outbox {outbound} needs attempted_at")
+        if item.get("kind") == "opt_out_ack":
+            episode = item.get("opt_out_at")
+            if (not isinstance(episode, str) or episode in ack_episodes or len(replies_to) != 1
+                    or history_by_id.get(replies_to[0], {}).get("command") != "stop"
+                    or not item.get("templates") or "opt_out_ack" not in item["templates"]
+                    or item.get("part") != 1 or item.get("parts") != 1):
+                errors.append(f"{rel}: opt-out acknowledgement needs one STOP, one part and a unique opt_out_at")
+            elif isinstance(episode, str):
+                ack_episodes.add(episode)
         if status == "sent":
+            if live and (type(item.get("telegram_message_id")) is not int
+                         or item["telegram_message_id"] != history_by_outbound.get(outbound, {}).get("telegram_message_id")):
+                errors.append(f"{rel}: sent outbox {outbound} needs a telegram_message_id matching history")
             if not item.get("sent_at"):
                 errors.append(f"{rel}: sent outbox {outbound} needs sent_at")
             if history_outbound.get(outbound, 0) != 1:
@@ -2070,6 +2143,11 @@ def check_conversation_flags(rel, conversation, business, bookings) -> list[str]
     opted_out = opt_out.get("opted_out") is True
     if opted_out and not opt_out.get("at"):
         errors.append(f"{rel}: opt_out.at is required while opted out")
+    if opted_out:
+        for item in conversation.get("outbox") or []:
+            if (isinstance(item, dict) and item.get("status") in {"queued", "drafted", "sending"}
+                    and (item.get("kind") != "opt_out_ack" or item.get("opt_out_at") != opt_out.get("at"))):
+                errors.append(f"{rel}: outbox {item.get('id')} must be superseded after STOP")
     moderation = conversation.get("moderation") if isinstance(conversation.get("moderation"), dict) else {}
     if moderation.get("status") in {"abusive", "automated_sender", "spam_suspected"} and conversation.get("ai_paused") is not True:
         errors.append(f"{rel}: moderation {moderation.get('status')} requires the thread to be paused")
@@ -2237,9 +2315,8 @@ def check_poll_routine(rel: str, item: dict, business: dict) -> list[str]:
         return errors
     poll = telegram_block(business).get("poll")
     if isinstance(poll, dict):
-        allowed = {poll.get("interval_minutes"), poll.get("quiet_interval_minutes")}
-        if every not in allowed:
-            errors.append(f"{rel}: telegram_poll routine {name} every_minutes must equal telegram.poll.interval_minutes or quiet_interval_minutes")
+        if every != poll.get("interval_minutes"):
+            errors.append(f"{rel}: telegram_poll routine {name} every_minutes must equal telegram.poll.interval_minutes")
     return errors
 
 
@@ -2274,34 +2351,104 @@ def check_telegram_sync(rel: str, sync: object, business: dict, conversations: d
     if sync.get("status") == "rate_limited" and not sync.get("backoff_until"):
         errors.append(f"{rel}: status rate_limited needs backoff_until from retry_after")
     lock = sync.get("lock") if isinstance(sync.get("lock"), dict) else {}
-    if bool(lock.get("holder")) != bool(lock.get("expires_at")):
-        errors.append(f"{rel}: a lease needs both a holder and expires_at, or neither")
+    lease_values = [lock.get(key) for key in ("holder", "acquired_at", "expires_at")]
+    if any(lease_values) and not all(lease_values):
+        errors.append(f"{rel}: a lease needs holder, acquired_at and expires_at together")
+    if not any(lease_values) and (lock.get("send_count") or sync.get("poll_caught_up")):
+        errors.append(f"{rel}: send_count and poll_caught_up require a lease")
+    for key in ("acquired_at", "expires_at"):
+        value = lock.get(key)
+        if value and (not isinstance(value, str) or not valid_timestamp(value)):
+            errors.append(f"{rel}: lock.{key} must be a real timestamp")
     acquired, expires = lock.get("acquired_at"), lock.get("expires_at")
-    if acquired and expires and valid_timestamp(acquired) and valid_timestamp(expires):
+    if all(isinstance(value, str) and value and valid_timestamp(value) for value in (acquired, expires)):
         if datetime.fromisoformat(expires) <= datetime.fromisoformat(acquired):
             errors.append(f"{rel}: lock.expires_at must be after acquired_at")
-    recent = sync.get("recent_update_ids") if isinstance(sync.get("recent_update_ids"), list) else []
+    cutoff = sync.get("activation_cutoff_at")
+    if ((cutoff or business.get("mode") == "live")
+            and (not isinstance(cutoff, str) or not valid_timestamp(cutoff))):
+        errors.append(f"{rel}: a live workspace needs a real activation_cutoff_at")
+    approval = (business.get("go_live") or {}).get("at")
+    if all(isinstance(value, str) and valid_timestamp(value) for value in (cutoff, approval)):
+        if datetime.fromisoformat(cutoff) < datetime.fromisoformat(approval):
+            errors.append(f"{rel}: activation cutoff is before the owner's go-live approval")
+    if sync.get("status") in {"ok", "paused_by_owner"} and (
+        (sync.get("status") == "paused_by_owner") != sync.get("owner_paused") or sync.get("backoff_until")
+    ):
+        errors.append(f"{rel}: healthy sync status must reflect owner_paused and have no backoff")
+    for key in ("last_update_received_at", "backoff_until"):
+        value = sync.get(key)
+        if value and (not isinstance(value, str) or not valid_timestamp(value)):
+            errors.append(f"{rel}: {key} must be a real timestamp")
+    recent = [value for value in (sync.get("recent_update_ids") or []) if type(value) is int]
     if len(recent) != len(set(recent)):
         errors.append(f"{rel}: recent_update_ids has duplicates")
     last = sync.get("last_update_id")
-    if isinstance(last, int):
-        if any(isinstance(item, int) and item > last for item in recent):
-            errors.append(f"{rel}: recent_update_ids holds an id above last_update_id; last_update_id moves only after an update is handled")
-        if last > 0:
-            known = set(recent)
-            for conversation in conversations.values():
-                for item in conversation.get("history") or []:
-                    if isinstance(item, dict) and isinstance(item.get("update_id"), int):
-                        known.add(item["update_id"])
-            if last not in known:
-                errors.append(f"{rel}: last_update_id must be an update that was recorded or ignored")
+    if type(last) is int and last > 0 and last != sync.get("activation_cutoff_update_id"):
+        known = set(recent)
+        for conversation in conversations.values():
+            for item in conversation.get("history") or []:
+                if isinstance(item, dict) and type(item.get("update_id")) is int:
+                    known.add(item["update_id"])
+        if last not in known:
+            errors.append(f"{rel}: last_update_id must be an update that was recorded or ignored")
     limits = telegram_block(business).get("limits")
     sends = sync.get("sends") if isinstance(sync.get("sends"), dict) else {}
     if isinstance(limits, dict) and isinstance(sends.get("count_day"), int) and isinstance(limits.get("max_sends_per_day"), int):
         if sends["count_day"] > limits["max_sends_per_day"]:
             errors.append(f"{rel}: sends.count_day is over telegram.limits.max_sends_per_day")
+    if isinstance(limits, dict) and type(limits.get("max_sends_per_run")) is int:
+        if lock["send_count"] > limits["max_sends_per_run"]:
+            errors.append(f"{rel}: lock.send_count is over telegram.limits.max_sends_per_run")
     if fixture == "example" and sync.get("fictional_sample") is not True:
         errors.append(f"{rel}: example telegram-sync must set fictional_sample true")
+    return errors
+
+
+
+def check_telegram_journal(rel: str, journal: dict, sync, business: dict, recorded_updates: set) -> list[str]:
+    errors = []
+    fixture = business.get("fixture")
+    if fixture == "example" and journal.get("fictional_sample") is not True:
+        errors.append(f"{rel}: example journal must set fictional_sample true")
+    if fixture == "template" and (journal["pending"] or journal["handled"]):
+        errors.append(f"{rel}: template journal must be empty")
+    seen = set()
+    pending_ids = []
+    owner_id = telegram_block(business).get("owner_user_id")
+    for item in journal["pending"]:
+        update_id, kind = item["update_id"], item["kind"]
+        if kind == "ignored":
+            if set(item) != {"update_id", "kind", "reason"}:
+                errors.append(f"{rel}: ignored update {update_id} must contain only its id and reason")
+        else:
+            required = {"chat_id", "telegram_message_id", "message_at", "text"}
+            if not required <= item.keys() or not valid_timestamp(item.get("message_at", "")):
+                errors.append(f"{rel}: pending update {update_id} needs its chat, message id, timestamp and text")
+            if (kind == "owner") != (item.get("chat_id") == owner_id):
+                errors.append(f"{rel}: pending update {update_id} has the wrong owner identity")
+            if "reason" in item or (kind == "owner" and set(item) - required - {"update_id", "kind"}):
+                errors.append(f"{rel}: pending update {update_id} has unsupported data for {kind}")
+        seen.add(update_id)
+        pending_ids.append(update_id)
+    if pending_ids != sorted(seen):
+        errors.append(f"{rel}: pending update ids must be unique and ordered")
+    for item in journal["handled"]:
+        update_id = item["update_id"]
+        if update_id in seen:
+            errors.append(f"{rel}: update {update_id} appears more than once in the journal")
+        seen.add(update_id)
+        if (item["kind"] == "owner") != ("command" in item):
+            errors.append(f"{rel}: handled owner update {update_id} needs its command marker")
+    if business.get("mode") == "live" and isinstance(sync, dict):
+        handled_ids = [item["update_id"] for item in journal["handled"]]
+        if not recorded_updates <= {item["update_id"] for item in journal["handled"] if item["kind"] == "customer"}:
+            errors.append(f"{rel}: live inbound history requires its handled journal marker")
+        if handled_ids:
+            if sync.get("last_update_id") != handled_ids[-1] or sync.get("recent_update_ids") != handled_ids[-500:]:
+                errors.append(f"{rel}: cursor and recent ids must match the handled journal")
+        elif sync.get("last_update_id") != sync.get("activation_cutoff_update_id") or sync.get("recent_update_ids"):
+            errors.append(f"{rel}: a new journal cursor must match the activation cutoff")
     return errors
 
 
@@ -2330,7 +2477,9 @@ def check_setup_status(rel: str, status: object, business: dict) -> list[str]:
     errors = []
     gates = status.get("gates") if isinstance(status.get("gates"), dict) else {}
     if business.get("mode") == "live":
-        for gate in ("safety_ack", "validator", "go_live", "telegram_bot"):
+        for gate in READ_SETUP_STEPS:
+            if gate == "workspace":
+                continue
             if gates.get(gate) != "done":
                 errors.append(f"{rel}: live workspace needs {gate} done")
     tg = telegram_block(business)
@@ -2446,6 +2595,7 @@ def self_test() -> list[str]:
     errors.extend(test_schema_and_mutations())
     errors.extend(test_groups_labels_and_statuses())
     errors.extend(test_optional_business_profile())
+    errors.extend(test_telegram_runtime())
     return errors
 
 
@@ -2782,6 +2932,267 @@ def test_schema_and_mutations() -> list[str]:
     if not find_forbidden({"text": "4111 1111 1111 1111"}, "$"):
         errors.append("a card number in free text was accepted")
     return errors
+
+
+def test_telegram_runtime() -> list[str]:
+    from contextlib import redirect_stdout
+    from io import BytesIO, StringIO
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    import telegram_api as api
+    import telegram_state as state
+
+    def expect(ok, message):
+        if not ok:
+            raise AssertionError(message)
+
+    def put(path, data):
+        path.write_text(state.yaml_text(data) + "\n", encoding="utf-8")
+
+    def update(update_id, sender, text, *, chat=None):
+        return {"update_id": update_id, "message": {
+            "from": {"id": sender, "is_bot": False},
+            "chat": {"id": sender if chat is None else chat, "type": "private"},
+            "date": int(state.now().timestamp()) + 1, "message_id": update_id, "text": text,
+        }}
+
+    def result(value):
+        return 0, {"ok": True, "result": value}
+
+    def rejection(code, description, **parameters):
+        return 1, {"ok": False, "error_code": code, "description": description, "parameters": parameters}
+
+    def poll_once(args, value, token):
+        with patch.object(api, "api_call", return_value=value) as transport:
+            status, body = api.run(args, {}, token)
+            expect(transport.call_count == 1, "poll transport was not called")
+        return status, body
+
+    def send_once(args, params, value, token):
+        with patch.object(api, "api_call", return_value=value) as transport:
+            try:
+                response = api.run(args, params, token)
+            except state.StateError:
+                expect(not transport.called, "refused send reached the transport")
+                return 3
+            expect(transport.call_count == 1, "send transport was not called")
+            return response[0]
+
+    sample = ROOT / "examples" / "kyoto-kimono"
+    owner, customer = 88001099, 88001001
+    token = "7700000001" + ":unit-test"
+    timestamp = state.stamp()
+    before = (state.now() - timedelta(minutes=2)).isoformat()
+    try:
+        pages = [result([{"update_id": number} for number in range(1, 101)]),
+                 result([update(101, owner, "PairMe12"), update(102, customer, "PairMe12", chat=owner)])]
+        with patch.object(api, "api_call", side_effect=pages) as transport:
+            status, body = api.setup_drain({"code": "PairMe12", "issued_at": int(state.now().timestamp())}, token)
+            expect(status == 0 and body["result"]["owner_candidates"] == [str(owner)], "pairing missed a second-page owner")
+            expect(transport.call_args_list[1].args[1]["offset"] == 101 and body["result"]["last_update_id"] == 102,
+                   "setup drain did not advance over all pages")
+
+        for raw, expected in ((b"<html>forbidden</html>", 2),
+                              (b'{"ok": false, "error_code": 403, "description": "Forbidden"}', 1)):
+            http_error = api.urllib.error.HTTPError(api.API, 403, "Forbidden", {}, BytesIO(raw))
+            with patch.object(api.urllib.request, "urlopen", side_effect=http_error):
+                expect(api.api_call("getUpdates", {}, token)[0] == expected,
+                       "transport exit codes conflate ambiguity and rejection")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp)
+            data = workspace / "data"
+            shutil.copytree(ROOT / "config" / "templates" / "data", data)
+            for name in WORKSPACE_FILES:
+                content = (sample / name).read_text(encoding="utf-8").replace("example.com", "shop.test")
+                (workspace / name).write_text(content, encoding="utf-8")
+            business_path = workspace / "business.yaml"
+            business = load_yaml(str(business_path))
+            business["fixture"] = "owner"
+            business["telegram"].update(connected=True, verified_at=before, owner_user_id=str(owner),
+                                        owner_link={"status": "linked", "at": before})
+            business["go_live"].update(approved=True, phrase="YES GO LIVE", at=before)
+            put(business_path, business)
+            ledger_path = data / "setup-status.yaml"
+            ledger = load_yaml(str(ledger_path))
+            ledger["gates"] = dict.fromkeys(ledger["gates"], "done")
+            put(ledger_path, ledger)
+            routines = load_yaml(str(sample / "data" / "routines.yaml"))["items"]
+            routines = [item for item in routines if item["kind"] in {"telegram_poll", "no_show_sweep"}]
+            for item in routines:
+                item["grok_routine_ref"] = item["id"]
+            put(data / "routines.yaml", {"schema_version": 1, "items": routines})
+            sync = load_yaml(str(sample / "data" / state.SYNC))
+            sync.pop("fictional_sample")
+            sync.update(activation_cutoff_at=before, last_update_id=0, recent_update_ids=[],
+                        last_update_received_at="", sends={"count_day": 0, "day": "", "last_sent_at": ""})
+            put(data / state.SYNC, sync)
+            errors = validate_workspace(workspace, ready=True)
+            expect(not errors, "prepared dry-run preflight failed: " + "; ".join(errors))
+            ledger_path.unlink()
+            expect(any("setup-status.yaml" in error for error in validate_workspace(workspace, ready=True)),
+                   "preflight accepted a missing setup ledger")
+            put(ledger_path, ledger)
+
+            send_args = SimpleNamespace(workspace=workspace, lease="placeholder", method="sendMessage", send=True,
+                                        setup_drain=False, outbox="out-test-1", owner_notice=False)
+            expect(send_once(send_args, {}, result({}), token) == 3, "dry-run send was accepted")
+            ws = state.WorkspaceState(workspace, business)
+            with ws.locked(), redirect_stdout(StringIO()) as output:
+                expect(state.activate(workspace, ws) == 0 and output.getvalue() == "OK\n", "prepared activation failed")
+            business = load_yaml(str(business_path))
+            expect(business["mode"] == "live" and ws.sync()["activation_cutoff_at"] != before,
+                   "activation failed to refresh the cutoff and enable live mode")
+            ws = state.WorkspaceState(workspace, business)
+            with ws.locked():
+                lease = ws.acquire()
+                try:
+                    ws.acquire()
+                except state.StateError:
+                    pass
+                else:
+                    raise AssertionError("two routine leases could be acquired")
+            send_args.lease = lease
+            poll_args = SimpleNamespace(workspace=workspace, lease=lease, method="getUpdates", setup_drain=False)
+            expect(poll_once(poll_args, result([update(1, owner, "PAUSE ALL")]), token)[0] == 0, "owner poll failed")
+            expect(ws.journal()["pending"][0]["kind"] == "owner" and ws.sync()["last_update_id"] == 0,
+                   "owner command was not saved before advancing the cursor")
+
+            atomic_write = state.atomic_write
+
+            def interrupt_install(path, text):
+                if path.name == state.SYNC:
+                    raise OSError("mock crash after durable transaction plan")
+                atomic_write(path, text)
+
+            with ws.locked(), patch.object(state, "atomic_write", side_effect=interrupt_install):
+                try:
+                    ws.commit(ws.sync(), {"updates": [1], "owner_commands": {"1": "PAUSE"}, "owner_paused": True})
+                except OSError:
+                    pass
+            with ws.locked():
+                expect(ws.journal()["handled"] == [{"update_id": 1, "kind": "owner", "command": "PAUSE"}]
+                       and ws.sync()["last_update_id"] == 1 and ws.sync()["status"] == "paused_by_owner",
+                       "crash recovery lost the owner marker, effects or cursor")
+            expect(poll_once(poll_args, rejection(429, "Too Many Requests", retry_after=30), token)[0] == 1,
+                   "poll 429 was not a structured rejection")
+            expect(ws.sync()["status"] == "rate_limited" and ws.sync()["owner_paused"], "rate limit erased the owner pause")
+            with ws.locked():
+                ws.store_sync(dict(ws.sync(), backoff_until=before))
+            expect(poll_once(poll_args, result([update(2, owner, "RELEASE ALL")]), token)[0] == 0,
+                   "owner commands could not be polled during pause")
+            with ws.locked():
+                expect(ws.sync()["status"] == "paused_by_owner" and not ws.sync()["backoff_until"], "poll did not recover from 429")
+                ws.commit(ws.sync(), {"updates": [2], "owner_commands": {"2": "RELEASE"}, "owner_paused": False})
+                expect(ws.sync()["status"] == "ok", "RELEASE ALL did not restore ok")
+
+            expect(poll_once(poll_args, result([update(3, customer, "Hello.")]), token)[0] == 0, "customer poll failed")
+            conv_name = f"conversations/tg_{customer}.yaml"
+            conv_path = data / conv_name
+            catalog = load_yaml(str(ROOT / "templates" / "messages" / "en.yaml"))["keys"]
+            text = catalog["ai_disclosure"] + catalog["ai_or_human"]
+            item = {
+                "id": "out-test-1", "turn": "test", "in_reply_to": ["m-in-3"], "kind": "reply",
+                "part": 1, "parts": 1, "status": "queued", "created_at": timestamp, "approved_at": timestamp, "text": text,
+            }
+            conv = {
+                "schema_version": 1, "conversation_id": f"tg:{customer}", "channel": "telegram",
+                "telegram_chat_id": str(customer), "customer": {"telegram_user_id": str(customer)},
+                "detected_language": "en", "preferred_language": "en", "state": "new",
+                "ai_paused": False, "paused_reason": "", "disclosure_sent": False, "active_booking_id": "",
+                "last_inbound_message_id": "m-in-3", "collected": {}, "updated_at": timestamp,
+                "history": [{"id": "m-in-3", "at": timestamp, "role": "customer", "text": "Hello.",
+                             "update_id": 3, "telegram_message_id": 3}],
+                "outbox": [item],
+            }
+            with ws.locked():
+                ws.commit(ws.sync(), {"updates": [3], "files": {conv_name: state.yaml_text(conv)}})
+            errors = validate_workspace(workspace)
+            expect(not errors, "committed live workspace did not validate: " + "; ".join(errors))
+            missing_ids = copy.deepcopy(conv)
+            missing_ids["history"][0].pop("update_id")
+            expect(any("live inbound Telegram history" in e for e in
+                       check_conversation(conv_name, conv_path, missing_ids, business, {}, {})),
+                   "live history accepted missing dedupe evidence")
+            expect(not check_conversation(conv_name, conv_path, missing_ids, dict(business, mode="dry_run"), {}, {}),
+                   "rehearsal did not allow omitted Telegram IDs")
+
+            params = {"chat_id": str(customer), "text": text}
+            expect(send_once(send_args, params, rejection(429, "Rate limited", retry_after=30), token) == 1,
+                   "send 429 was not recorded")
+            conv = load_yaml(str(conv_path))
+            expect(conv["outbox"][0]["approved_at"] == timestamp and conv["outbox"][0]["status"] == "queued",
+                   "a 429 lost owner approval")
+            with ws.locked():
+                ws.store_sync(dict(ws.sync(), backoff_until=before))
+            expect(poll_once(poll_args, result([]), token)[0] == 0 and ws.sync()["status"] == "ok",
+                   "a successful poll never returned to ok after backoff")
+            expect(send_once(send_args, params, rejection(403, "Unrecognized forbidden response"), token) == 1,
+                   "unknown 403 was not a structured failure")
+            conv = load_yaml(str(conv_path))
+            failed = conv["outbox"][0]
+            expect(failed["status"] == "failed" and failed["owner_alert"] == "owner_send_forbidden",
+                   "unknown 403 did not stop the item and queue an owner alert")
+            expect(send_once(send_args, params, result({"message_id": 50}), token) == 3, "failed item retried automatically")
+
+            with ws.locked():
+                ws.commit(ws.sync(), {"owner_paused": True})
+            expect(poll_once(poll_args, result([update(4, owner, f"SAY tg:{customer} Hello")]), token)[0] == 0,
+                   "paused poll missed SAY")
+            say = dict(item, id="out-say-4-1", kind="owner_message", turn="say", in_reply_to=[], text="Owner: Hello")
+            conv.update(state="human_paused", ai_paused=True, paused_reason="owner replied with SAY")
+            conv["outbox"].append(say)
+            with ws.locked():
+                ws.commit(ws.sync(), {"updates": [4], "owner_commands": {"4": "SAY"},
+                                      "files": {conv_name: state.yaml_text(conv)}})
+            send_args.outbox = say["id"]
+            expect(send_once(send_args, dict(params, text=say["text"]), result({"message_id": 50}), token) == 0,
+                   "explicit SAY could not dispatch during global pause")
+            conv = load_yaml(str(conv_path))
+            expect(conv["history"][-1]["role"] == "owner" and conv["outbox"][-1]["status"] == "sent",
+                   "SAY dispatch did not atomically record delivery")
+            queued = dict(item, id="out-waiting-1", turn="waiting", parts=2)
+            conv["outbox"].extend([queued, dict(queued, id="out-waiting-2", part=2, status="drafted")])
+            with ws.locked():
+                ws.commit(ws.sync(), {"files": {conv_name: state.yaml_text(conv)}})
+            send_args.outbox = queued["id"]
+            expect(send_once(send_args, params, result({"message_id": 51}), token) == 3,
+                   "automated customer send bypassed global pause")
+            expect(poll_once(poll_args, result([update(5, customer, "/stop")]), token)[0] == 0, "paused poll missed STOP")
+            expect(ws.journal()["pending"][0]["stop"], "poll did not mark explicit STOP before pause")
+            episode = state.stamp()
+            ack = dict(item, id="out-stop-5-1", turn="stop", kind="opt_out_ack", opt_out_at=episode,
+                       text=text + catalog["opt_out_ack"], templates=["opt_out_ack"], in_reply_to=["m-in-5"])
+            conv.update(opt_out={"opted_out": True, "at": episode}, last_inbound_message_id="m-in-5")
+            conv["history"].append({"id": "m-in-5", "at": episode, "role": "customer", "text": "/stop",
+                                    "update_id": 5, "telegram_message_id": 5, "command": "stop"})
+            conv["outbox"].append(ack)
+            with ws.locked():
+                ws.commit(ws.sync(), {"updates": [5], "files": {conv_name: state.yaml_text(conv)}})
+                ws.commit(ws.sync(), {"owner_paused": False})
+            conv = load_yaml(str(conv_path))
+            expect(all(entry["status"] == "superseded" for entry in conv["outbox"][-3:-1])
+                   and not conv["reminder_consent"], "STOP did not supersede queued and drafted work")
+            expect(send_once(send_args, params, result({"message_id": 51}), token) == 3,
+                   "superseded reply reached dispatch after STOP")
+            send_args.outbox = ack["id"]
+            expect(send_once(send_args, dict(params, text=ack["text"]), result({"message_id": 52}), token) == 0,
+                   "one-time STOP acknowledgement was refused")
+            expect(send_once(send_args, dict(params, text=ack["text"]), result({"message_id": 53}), token) == 3,
+                   "STOP acknowledgement could be sent twice")
+            conv = load_yaml(str(conv_path))
+            conv["outbox"].append(dict(item, id="out-crash-1", status="sending", attempted_at=timestamp))
+            with ws.locked():
+                ws.store({conv_name: state.yaml_text(conv), state.SYNC: state.yaml_text(dict(
+                    ws.sync(), lock=dict(ws.sync()["lock"], expires_at=before)))})
+                ws.acquire()
+            abandoned = load_yaml(str(conv_path))["outbox"][-1]
+            expect(abandoned["status"] == "unknown" and abandoned["owner_alert"] == "owner_send_unknown",
+                   "an interrupted sender stayed in sending")
+    except (AssertionError, state.StateError) as exc:
+        return [f"Telegram runtime: {exc}"]
+    return []
 
 
 if __name__ == "__main__":

@@ -151,7 +151,7 @@
           "id": {"$ref": "#/$defs/outbound_id"},
           "turn": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
           "in_reply_to": {"type": "array", "items": {"type": "string", "minLength": 1}},
-          "kind": {"type": "string", "enum": ["reply", "reminder", "notice", "owner_message"]},
+          "kind": {"type": "string", "enum": ["reply", "reminder", "notice", "owner_message", "opt_out_ack"]},
           "part": {"type": "integer", "minimum": 1, "maximum": 5},
           "parts": {"type": "integer", "minimum": 1, "maximum": 5},
           "status": {
@@ -164,6 +164,12 @@
           "created_at": {"$ref": "#/$defs/timestamp"},
           "updated_at": {"$ref": "#/$defs/timestamp"},
           "attempted_at": {"$ref": "#/$defs/timestamp"},
+          "approved_at": {"$ref": "#/$defs/timestamp"},
+          "opt_out_at": {"$ref": "#/$defs/timestamp"},
+          "owner_alert": {
+            "type": "string",
+            "enum": ["owner_send_unknown", "owner_send_forbidden", "owner_undeliverable", "owner_telegram_degraded"]
+          },
           "sent_at": {"$ref": "#/$defs/timestamp"},
           "telegram_message_id": {"type": "integer", "minimum": 1},
           "edited_by_owner": {"type": "boolean"},

@@ -29,7 +29,7 @@ Do not copy `examples/` over a real shop. Those folders are fictional and must s
 | `reminders` | Offsets, grace, no-show marking, and the daily sweep time are confirmed. |
 | `safety_ack` | The owner sends the exact text `YES I UNDERSTAND`. |
 | `validator` | `python3 tools/validate.py <workspace>` prints `OK`. |
-| `go_live` | The owner sends the exact text `YES GO LIVE` after the rows above are done. |
+| `go_live` | The owner sends `YES GO LIVE`, both routines are registered, the backlog is drained, and the final readiness validation passes. |
 
 `SKIP` on the Telegram step is allowed. It keeps `telegram.connected` false and `mode` `dry_run`. It does not allow go-live.
 
@@ -82,7 +82,7 @@ Then, in this order:
 2. On `DONE`, run `python3 tools/telegram_api.py getMe` from the checkout. On success set `telegram.bot_username`, `telegram.bot_id`, `telegram.connected: true`, and `telegram.verified_at`, append `telegram.verified`, and send `confirm_bot_verified`. Then check `getWebhookInfo` and clear a webhook with the owner's OK. On 401 or a missing variable, help the owner save the secret again.
 3. Send `ask_bot_profile`. On `YES`, set the description, about text, and commands as **Bot profile** describes, and record `telegram.profile`. `NOT NOW` leaves it for later; it does not block go-live.
 4. Send `ask_send_mode`. `OWNER` sets `telegram.send_mode: owner_approves_each`. `AUTO` sets `auto_send`. Explain that in `OWNER` mode drafts wait for `SEND`, so replies are only as fast as the owner.
-5. Make a one-time code and send `ask_owner_link`, as **Owner link** describes. When the owner says they did it, read with `getUpdates` (no `offset`). On a match set `telegram.owner_user_id` and `telegram.owner_link` and append `telegram.owner_linked`. Offer a `telegram_owner` channel in `handoff.yaml` (step 7) so notifications and drafts also reach the owner's phone.
+5. Make a one-time code and send `ask_owner_link`, as **Owner link** describes. With the owner’s approval to drain pending pages, run the pairing scan in **Owner link**. On one verified match set `telegram.owner_user_id` and `telegram.owner_link` and append `telegram.owner_linked`. Offer a `telegram_owner` channel in `handoff.yaml` (step 7) so notifications and drafts also reach the owner's phone.
 6. Send `explain_share_link` with `{share_link}` set to `https://t.me/<bot username>`.
 7. Keep `telegram.poll`, `telegram.quiet_hours`, and `telegram.limits` at the template defaults unless the owner asks. Explain that replies arrive within about `poll.interval_minutes`, slower during quiet hours, and that each poll uses Grok Bot usage. The Bot API itself is free.
 
@@ -179,20 +179,48 @@ Load: `docs/runtime.md` (**Telegram poll routine** and **Daily sweep**), plus **
 
 Send `go_live_question` only when `language`, `business_profile`, `inventory`, `faq`, `handoff`, `reminders`, `safety_ack`, and `validator` are `done`, and `telegram_bot` is `done`. A skipped Telegram step cannot go live: go back to step 4 first. `telegram.connected` must be true and the owner link `linked`. Never send it for `fixture: example` or `fixture: template`.
 
-Only the exact message `YES GO LIVE` sets `go_live.approved` true, `go_live.phrase` to `YES GO LIVE`, and `go_live.at` to the timestamp. Then set `mode: live` and the `go_live` gate to `done`.
+Explain that activation skips all updates already waiting at the cutoff. Only the exact message `YES GO LIVE` authorizes this drain and sets `go_live.approved` true, `go_live.phrase` to `YES GO LIVE`, and `go_live.at` to the timestamp. Keep `mode: dry_run` through the following steps.
 
-Next, before the validator runs again:
+1. Register one `telegram_poll` routine and one daily `no_show_sweep` routine with the instructions in `docs/runtime.md`. Record their actual `grok_routine_ref` values in `data/routines.yaml`. On resume, reuse and check any registration already recorded.
+2. Check `getWebhookInfo` and clear any webhook with the owner’s OK. From the checkout, run `python3 tools/telegram_api.py --workspace <workspace> --setup-drain getUpdates '{}'`. It reads through the first short page, passing the newest update id plus one as the offset for each next page. Continue only on exit 0. Tell the owner how many updates were waiting.
+3. Initialize `data/telegram-sync.yaml` with the shape below. Keep the empty journal from the template. Use the reported `activation_cutoff_at` for the drain time and set both cursor ids to the drain's reported `last_update_id` (0 for an empty backlog). The first live poll confirms the final page using that cursor, and skips any later-arriving message dated at or before the cutoff.
 
-1. Check `getWebhookInfo` and clear a webhook if one is set. Call `getUpdates` without `offset` and create `data/telegram-sync.yaml` with `status: ok`, an empty lock, zero counters, and `last_update_id` set to the newest `update_id` returned (0 if none), with that id in `recent_update_ids`, so messages from before go-live are not answered as new. Tell the owner how many were waiting; they can answer one with `SAY` once live.
-2. Register the `telegram_poll` routine with the instruction in `docs/runtime.md` and store it in `data/routines.yaml` with its `grok_routine_ref`.
-3. Register one daily Grok Bot routine for the sweep, using the instruction in **Daily sweep** in `docs/runtime.md`. Store it in `data/routines.yaml` with `kind: no_show_sweep`.
+   ```yaml
+   schema_version: 1
+   status: ok
+   updated_at: "TIMESTAMP"
+   activation_cutoff_at: "TIMESTAMP"
+   activation_cutoff_update_id: 0
+   last_update_id: 0
+   last_update_received_at: ""
+   last_poll_started_at: ""
+   last_poll_finished_at: ""
+   webhook_cleared_at: ""
+   owner_paused: false
+   poll_caught_up: false
+   backoff_until: ""
+   backoff_step: 0
+   lock:
+     holder: ""
+     acquired_at: ""
+     expires_at: ""
+     send_count: 0
+   sends:
+     day: ""
+     count_day: 0
+     last_sent_at: ""
+   recent_update_ids: []
+   ```
 
-Then run the validator. A live workspace without a scheduled poll routine does not pass. If the routine tool fails, say so, set `mode` back to `dry_run`, and do not claim the routine exists. Inbound Telegram messages reach you only through the poll routine (`docs/telegram-channel.md`); until it runs, the shop is not answering customers, so tell the owner plainly. Telegram keeps unread updates for about a day, so a routine that stops for longer loses messages.
+4. Set the `go_live` gate to `done` for the readiness check. Run `python3 tools/telegram_state.py --workspace <workspace> activate`. Under the workspace lock, it runs the same live checks as `python3 tools/validate.py --ready <workspace>` while the file is still dry. After validation passes, it refreshes the cutoff timestamp and writes `mode: live` as the final change. It then prints `OK`.
+5. If activation fails, keep dry run. Mark the `go_live` gate `blocked` and reset the approval fields so the owner can authorize activation again after the problem is fixed.
 
-Tell the owner how to stop everything: `PAUSE ALL` in the owner chat, and `RELEASE ALL` to resume. Give them the share link again so they can publish it.
+Inbound Telegram messages reach you when the poll routine runs. Telegram keeps unread updates for about a day, so a longer interruption can lose messages.
+
+Tell the owner how to pause and resume automated customer replies: `PAUSE ALL` in the owner chat, and `RELEASE ALL` to resume. Give them the share link again so they can publish it.
 
 Per-booking reminders are created later, when a booking becomes `confirmed`.
 
 ## Resume
 
-If `data/setup-status.yaml` exists, continue at the first gate that is `not_started` or `blocked`. Do not ask finished questions again unless a required value is missing. An absent shop name, operator, kind, or location is not missing. A `skipped_dry_run` Telegram gate is revisited before go-live. If `fixture` is `example`, do not resume toward go-live: explain that the folder is a fictional dry run and offer to start a real workspace from `config/templates/`.
+If `mode: dry_run` with `go_live` marked `done`, activation was interrupted. Return to step 11 and rerun the drain and readiness check before enabling live mode. If `data/setup-status.yaml` exists, continue at the first gate that is `not_started` or `blocked`. Do not ask finished questions again unless a required value is missing. An absent shop name, operator, kind, or location is not missing. A `skipped_dry_run` Telegram gate is revisited before go-live. If `fixture` is `example`, do not resume toward go-live: explain that the folder is a fictional dry run and offer to start a real workspace from `config/templates/`.

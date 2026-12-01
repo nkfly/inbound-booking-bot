@@ -206,6 +206,8 @@ required_keys:
     placeholders: [conversation_id, customer, draft]
   - id: owner_send_unknown
     placeholders: [conversation_id]
+  - id: owner_send_forbidden
+    placeholders: [conversation_id]
   - id: owner_say_sent
     placeholders: [conversation_id]
   - id: owner_telegram_degraded

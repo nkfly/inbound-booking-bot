@@ -238,7 +238,9 @@ keys:
     {draft}
     送信する場合は SEND {conversation_id}、破棄する場合は DISCARD {conversation_id} と返信するか、直したい点を教えてください。
   owner_send_unknown: |
-    {conversation_id} への直前のメッセージがお客様に届いたか分かりません。Telegramから応答がありませんでした。私から自動で再送はしません。もう一度送る場合は SEND {conversation_id}、取りやめる場合は DISCARD {conversation_id} と返信してください。
+    {conversation_id} への配信を確認できませんでした。対応を決める前に、このチャットで内容を確認してください。再送すると同じメッセージが届くことがあります。
+  owner_send_forbidden: |
+    Telegram が {conversation_id} への送信を拒否しました（403）。失敗を記録しました。このチャットに再度送信を依頼する前に、ボットのアクセス権を確認してください。
   owner_say_sent: |
     あなたのメッセージを {conversation_id} に送りました。このスレッドのAI返信は止めています。AIに戻すときは RELEASE {conversation_id} と送ってください。
   owner_telegram_degraded: |

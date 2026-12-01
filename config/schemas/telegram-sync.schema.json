@@ -14,13 +14,18 @@
     "last_poll_finished_at",
     "last_update_id",
     "webhook_cleared_at",
+    "activation_cutoff_at",
+    "activation_cutoff_update_id",
+    "last_update_received_at",
+    "poll_caught_up",
+    "owner_paused",
     "lock",
     "sends",
     "recent_update_ids"
   ],
   "properties": {
     "schema_version": {"type": "integer", "const": 1},
-    "status": {"type": "string", "enum": ["ok", "degraded", "rate_limited", "unauthorized", "conflict", "paused_by_owner"]},
+    "status": {"type": "string", "enum": ["ok", "degraded", "rate_limited", "unauthorized", "conflict", "forbidden", "paused_by_owner"]},
     "updated_at": {"$ref": "#/$defs/timestamp"},
     "backoff_until": {"$ref": "#/$defs/optional_timestamp"},
     "backoff_step": {"type": "integer", "minimum": 0, "maximum": 10},
@@ -28,14 +33,20 @@
     "last_poll_finished_at": {"$ref": "#/$defs/optional_timestamp"},
     "last_update_id": {"type": "integer", "minimum": 0},
     "webhook_cleared_at": {"$ref": "#/$defs/optional_timestamp"},
+    "activation_cutoff_at": {"$ref": "#/$defs/optional_timestamp"},
+    "activation_cutoff_update_id": {"type": "integer", "minimum": 0},
+    "last_update_received_at": {"$ref": "#/$defs/optional_timestamp"},
+    "poll_caught_up": {"type": "boolean"},
+    "owner_paused": {"type": "boolean"},
     "lock": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["holder", "acquired_at", "expires_at"],
+      "required": ["holder", "acquired_at", "expires_at", "send_count"],
       "properties": {
         "holder": {"type": "string", "pattern": "^[A-Za-z0-9_:.-]*$"},
         "acquired_at": {"$ref": "#/$defs/optional_timestamp"},
-        "expires_at": {"$ref": "#/$defs/optional_timestamp"}
+        "expires_at": {"$ref": "#/$defs/optional_timestamp"},
+        "send_count": {"type": "integer", "minimum": 0}
       }
     },
     "sends": {
