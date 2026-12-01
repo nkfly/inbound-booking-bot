@@ -70,7 +70,7 @@ The worked examples are `examples/kyoto-kimono/data/bookings/` and `examples/tok
 
 ## Conversation
 
-One file per Telegram private chat, named by `telegram_chat_id`, which equals `customer.telegram_user_id`. `customer.username` and `first_name` are what Telegram reports and may be missing; `start_param` is the deep-link parameter, if any. `disclosure_sent` becomes true when the first assistant message is stored, and that message must start with the disclosure template. A flagged thread can be paused before any assistant message; it stays `disclosure_sent: false`. Each customer message keeps its `update_id` and `telegram_message_id`; an update id that is already stored is never handled again. `last_inbound_message_id` is the newest customer message.
+One file per Telegram private chat, named by `telegram_chat_id`, which equals `customer.telegram_user_id`. `customer.username` and `first_name` are what Telegram reports and may be missing; `start_param` is the deep-link parameter, if any. `disclosure_sent` becomes true when the first assistant message is stored, and that message must start with the disclosure template. A flagged thread can be paused before any assistant message; it stays `disclosure_sent: false`. In live workspaces every customer message keeps both `update_id` and `telegram_message_id`. Update ids are unique across the bot, and message ids are unique within a chat. Dry-run and rehearsal transcripts may omit Telegram ids. `last_inbound_message_id` is the newest customer message.
 
 `detected_language` is what the customer wrote, as a locale code, even when that language is not enabled (`ko`). `preferred_language` is an enabled customer language or empty. The first assistant message is in `preferred_language`, else `detected_language` if enabled, else `customer_default`.
 
@@ -82,12 +82,16 @@ Each history item may carry `channel` (`telegram`), `update_id` and `command` (c
 
 | Field | Meaning |
 | --- | --- |
-| `id` | `out-<customer message id>-<part>`, `out-reminder-<routine id>-1`, `out-notice-<booking or check id>-<event>-1`, or `out-say-<n>-1`. Never reused. |
+| `id` | `out-<customer message id>-<part>`, `out-reminder-<routine id>-1`, `out-notice-<booking or check id>-<event>-1`, or `out-say-<command id>-1`. Keep ids stable across replay. |
 | `turn` | Groups the parts of one reply. Only one turn may be open at a time. |
 | `in_reply_to` | Customer message ids this turn answers. A customer message is answered by at most one sent turn. |
-| `kind` | `reply`, `reminder`, `notice`, or `owner_message` (a `SAY`). |
+| `kind` | `reply`, `reminder`, `notice`, `owner_message` for `SAY`, or `opt_out_ack` for the one-time STOP acknowledgement. |
 | `status` | `queued`, `sending`, `drafted`, `sent`, `discarded`, `expired`, `failed`, `unknown`, or `superseded`. Open means `queued`, `sending`, `drafted`, or `unknown`. |
-| `telegram_message_id`, `sent_at` | Set from the `sendMessage` result once sent. |
+| `telegram_message_id`, `sent_at` | Set once sent. A live sent item must have the same Telegram message id as its delivered history entry. |
+| `approved_at` | Recorded before customer dispatch for owner-approved drafts and explicit `SAY`. Preserve it on a 429 requeue. |
+| `attempted_at` | Written when the send helper claims the item as `sending`. |
+| `opt_out_at` | Identifies the STOP episode for an `opt_out_ack`. |
+| `owner_alert` | Catalog key for a persisted delivery alert. Clear it after telling the owner in Grok chat. |
 | `error` | The Telegram error code and a short slug, such as `403.blocked` or `400.too_long`. Never the message body. |
 
 A `sent` item appears exactly once in `history` with the same `outbound_id`, holding the text the customer received.
@@ -96,7 +100,32 @@ A `sent` item appears exactly once in `history` with the same `outbound_id`, hol
 
 ## Telegram sync
 
-`data/telegram-sync.yaml` is the poll routine's state: channel `status`, `backoff_until` and `backoff_step`, `last_update_id` (the next `getUpdates` uses `offset` = `last_update_id` + 1), `webhook_cleared_at`, the run `lock`, the send counters in `sends`, and `recent_update_ids` (the last 500 handled or ignored update ids, none above `last_update_id`). It is created at go-live. A live workspace without it does not validate. It never holds the token.
+`data/telegram-sync.yaml` stores the cursor, the activation time and last drained id, transport health, the independent `owner_paused` flag, backoff, the lease, and send-attempt counters. `recent_update_ids` mirrors the last 500 handled markers. `last_update_id` follows journal order and may enter a new sequence after a long idle period. `poll_caught_up` is set by a short page in the current lease. Go-live creates the sync file.
+
+`data/telegram-journal.json` keeps two lists. `pending` holds normalized, private inbound messages with their update and message ids, chat id, timestamp and applicable text. Ignored updates hold just their id, kind and reason. `handled` holds only the id, kind and, for owner entries, a normalized command verb or `IGNORED`. The commit removes pending text, including owner command arguments. Keep handled markers for dedupe and never copy their companion runtime files to a public repo.
+
+For an older live workspace, stop its routines and return it to dry run before upgrading. Reconcile old cursor, history and outbox entries against the available evidence, including interrupted sends and owner commands, before seeding the new handled markers. Restore missing Telegram ids only when you have the original receipts. Run live readiness validation before re-enabling the routines and delivery.
+
+### Telegram transactions
+
+Every routine and owner command uses `tools/telegram_state.py` and the same lease when changing runtime files. Read files after acquiring the lease. Prepare complete replacement bodies in memory or a private temporary file. Use the same local filesystem for the workspace and run these commands on its host. All cooperating writers must use the helper and leave the lock inode in place.
+
+```bash
+python3 tools/telegram_state.py --workspace "$workspace" --lease "$lease" commit < "$transaction_json"
+```
+
+The JSON object accepts:
+
+| Key | Value |
+| --- | --- |
+| `updates` | Pending update ids handled by the commit, as a consecutive prefix in journal order. Omit for a local routine or Grok owner action. |
+| `owner_commands` | Map each handled owner update id (as a string) to its normalized command verb or `IGNORED`. |
+| `files` | Map paths relative to the data directory to complete text bodies. Allowed paths are conversation, booking and availability-check YAML files, `routines.yaml`, and `audit.jsonl`. Include existing audit lines before new ones. |
+| `owner_paused` | Set only when the owner changes the global pause. |
+
+The helper writes a durable transaction plan, installs each file by atomic replacement, and removes the plan only after all writes are durable. The plan commits the local effects, handled markers and cursor as one unit. If a process dies during installation, the next operation replays the same replacements before it reads state. If it dies before the plan commits, the pending update remains available. A pending message, history item or partial plan alone cannot advance the cursor.
+
+Do not dispatch a Telegram message before its local transaction commits. For an external booking submit or cancel that must run while an update is pending, use the `checkpoint` command with a `files` object to persist the pre-attempt record before the external action. On restart reconcile the recorded attempt with the external system before deciding whether any new action is safe. Reconcile holds and reminders from a sent outbox record before starting any further work that depends on them.
 
 ## Availability check
 
@@ -124,4 +153,4 @@ Keep bookings through the visit and the no-show window. When a customer asks you
 
 ## Sharing a workspace
 
-Never publish an owner workspace. To share one for a bug report or as a new example, copy it and make the copy fictional: replace every name, username, Telegram id, contact, address, and URL with invented ones (`example.com`, `…_demo_bot`); set `fixture: example`, `mode: dry_run`, `telegram.connected: false`, `telegram.owner_user_id` empty and `owner_link` back to `not_linked`, `go_live` back to empty, and the `telegram_bot` and `go_live` gates to `skipped_dry_run` and `not_started`; mark the safety acknowledgement, bookings, conversations, checks, routine ledger, and `telegram-sync.yaml` as fictional (`fictional_sample: true`, `"sample": true`, and "fictional" in `notes_for_agent`, `safety_ack.note`, and check `evidence`). `examples/tokyo-salon/` was made this way from the walkthrough in `docs/walkthroughs/tokyo-salon.md`.
+Never publish an owner workspace. To share one for a bug report or as a new example, copy it and make the copy fictional: replace every name, username, Telegram id, contact, address, and URL with invented ones (`example.com`, `…_demo_bot`); set `fixture: example`, `mode: dry_run`, `telegram.connected: false`, `telegram.owner_user_id` empty and `owner_link` back to `not_linked`, `go_live` back to empty, and the `telegram_bot` and `go_live` gates to `skipped_dry_run` and `not_started`; mark the safety acknowledgement, bookings, conversations, checks, routine ledger, `telegram-sync.yaml`, and `telegram-journal.json` as fictional (`fictional_sample: true`, `"sample": true`, and "fictional" in `notes_for_agent`, `safety_ack.note`, and check `evidence`). `examples/tokyo-salon/` was made this way from the walkthrough in `docs/walkthroughs/tokyo-salon.md`.

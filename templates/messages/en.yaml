@@ -236,7 +236,9 @@ keys:
     {draft}
     Reply SEND {conversation_id} to send it, DISCARD {conversation_id} to drop it, or tell me what to change.
   owner_send_unknown: |
-    I am not sure whether my last message to {conversation_id} reached the customer; Telegram did not answer. I will not send it again on my own. Reply SEND {conversation_id} to send it again, or DISCARD {conversation_id} to drop it.
+    I could not confirm delivery to {conversation_id}. Review the item here before deciding what to do. A retry may duplicate the message.
+  owner_send_forbidden: |
+    Telegram refused the send to {conversation_id} (403). I recorded the failure. Please check the bot’s access to the chat before asking me to send anything else there.
   owner_say_sent: |
     Your message was sent to {conversation_id}. AI replies on that thread are paused. Send RELEASE {conversation_id} when you want the AI to continue.
   owner_telegram_degraded: |

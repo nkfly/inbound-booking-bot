@@ -74,4 +74,4 @@ reminders:
   no_show_sweep_local_time: "21:00"
 data_dir: data
 notes_for_agent: |
-  Blank workspace copied from the framework templates. Replace every TODO and every replace-me and example.com value, set fixture to owner, and keep mode dry_run until the owner sends YES GO LIVE. Only the description of what the shop offers is required in the business block. Add a name, kind, operator, or location only if the owner gives one; never write a stand-in for them. Do not put customer data in the public repository, and never write the Telegram bot token into any file.
+  Blank workspace copied from the framework templates. Replace every TODO and every replace-me and example.com value, set fixture to owner, and keep mode dry_run until both routines are registered and final readiness validation passes after YES GO LIVE. Set mode live last. Only the description of what the shop offers is required in the business block. Add a name, kind, operator, or location only if the owner gives one; never write a stand-in for them. Do not put customer data in the public repository, and never write the Telegram bot token into any file.

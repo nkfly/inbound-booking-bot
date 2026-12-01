@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "fictional_sample": true,
+  "pending": [],
+  "handled": [
+    {
+      "update_id": 700001,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700003,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700005,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700008,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700011,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700013,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700016,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700018,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700021,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700024,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700026,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700029,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700030,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700033,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700037,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700041,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700043,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700047,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700050,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700052,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700055,
+      "kind": "customer"
+    },
+    {
+      "update_id": 700057,
+      "kind": "customer"
+    }
+  ]
+}

@@ -11,7 +11,7 @@ Telegram and Grok Bot change. The facts below were checked against the sources a
 | The Bot API is free. There is no per-message price and no monthly message cap. | No credit balance to watch. The framework keeps its own send budget only as a safety brake. |
 | A bot is created in minutes with @BotFather (`/newbot`). BotFather returns a token that controls the bot completely. | The token is a secret. It lives only in the `TELEGRAM_BOT_TOKEN` environment variable. See [The token](#the-token). |
 | A bot cannot start a conversation. A user must open the bot and press **Start** (or send any message) first. | The bot only ever answers people who wrote to it. No outreach, no broadcast. |
-| `getUpdates` returns new updates by polling. An update is confirmed once `getUpdates` is called with an `offset` higher than its `update_id`. Unconfirmed updates are kept for about 24 hours only. | A polling routine is enough; no server is needed. `last_update_id` is stored and only moved after a message is recorded. A poll gap longer than a day loses messages. |
+| `getUpdates` returns new updates by polling. An update is confirmed once `getUpdates` is called with an `offset` higher than its `update_id`. Unconfirmed updates are kept for about 24 hours only. | A polling routine is enough; no server is needed. `last_update_id` moves when the handled marker and local effects commit together. A poll gap longer than a day loses messages. |
 | `getUpdates` does not work while a webhook is set (HTTP 409), and two `getUpdates` callers with the same token conflict. | Check the webhook at setup and go-live. One poll routine per bot, behind a lease. |
 | Update ids increase one by one, but after a week with no updates the next id may jump. | Never assume ids are contiguous. Dedupe by `update_id`. |
 | `sendMessage` takes 1 to 4096 characters of text. `parse_mode` is optional; without it the text is sent as is. | Plain text only. Split long replies at line breaks. |
@@ -48,11 +48,20 @@ From the framework checkout:
 
 ```bash
 python3 tools/telegram_api.py getMe
-python3 tools/telegram_api.py getUpdates '{"offset": 101, "timeout": 0, "allowed_updates": ["message"]}'
-python3 tools/telegram_api.py --send sendMessage < /tmp/tg-out.json
+python3 tools/telegram_api.py --workspace "$workspace" --lease "$lease" getUpdates '{}'
+python3 tools/telegram_api.py --workspace "$workspace" --lease "$lease" --send --outbox "$item" sendMessage < "$message_json"
 ```
 
-For `sendMessage`, write `{"chat_id": <chat id>, "text": "<text>"}` as JSON to a private temporary file or pipe it on standard input, and delete the file afterwards. The helper prints Telegram's JSON answer. Exit code 0 means `ok: true`; 1 means Telegram returned an error (read `error_code`, `description`, and `parameters`); 2 means a usage or network problem, so the result is unknown. The helper refuses methods this framework does not use, refuses `parse_mode`, and refuses `sendMessage` without `--send`. If the helper cannot run, Python's standard library (`urllib.request`, reading `os.environ`) is the fallback; the same token rules apply.
+Pass the private chat id and plain text as one JSON object on standard input. The send helper requires a validated live owner workspace, a token whose bot id matches the verified identity, and the current lease. Keep temporary inputs private and remove them once used. The helper returns these exit codes.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Telegram returned success. A live poll prints only counts after saving the pending updates. |
+| 1 | Telegram returned a structured rejection with `error_code` and `description`. Apply the error table. A structured 5xx still leaves send delivery uncertain. |
+| 2 | No usable result, such as a non-JSON response, timeout, transport failure, or inability to commit a send result. Use the recorded outbox state or recover the abandoned claim. |
+| 3 | Local refusal before the requested API call. Correct the arguments, validation error, or gate first. |
+
+Use this helper for every Bot API call. If it cannot run, leave sends queued and tell the owner in Grok chat.
 
 ## Verify the bot
 
@@ -64,11 +73,11 @@ After the owner saves the secret, call `getMe`. On success:
 
 `result.is_bot` must be true. If `getMe` returns 401, the token is wrong or revoked: ask the owner to save it again. If the variable is missing, the secret was not saved for this Bot; ask again. Record the bot id and username only, never the token.
 
-Then call `getWebhookInfo`. If `result.url` is not empty, a webhook is set and `getUpdates` will fail. Tell the owner, and with their OK call `deleteWebhook` (do not drop pending updates), set `webhook_cleared_at` in the sync file when it exists, and append `telegram.webhook_deleted`.
+Then call `getWebhookInfo`. If `result.url` is not empty, a webhook is set and `getUpdates` will fail. Tell the owner, and with their OK call `deleteWebhook` with `--setup` (do not drop pending updates), set `webhook_cleared_at` in the sync file when it exists, and append `telegram.webhook_deleted`.
 
 ## Bot profile
 
-Optional, and recommended. With the owner's OK during setup:
+With the owner's OK, make the optional profile calls with `--setup`.
 
 | Call | Text | Limit |
 | --- | --- | --- |
@@ -82,11 +91,11 @@ Call each once without a language code using `languages.customer_default`, then 
 
 The owner's own Telegram account becomes an owner channel. This also proves that `getUpdates` really delivers messages to you.
 
-1. Make a fresh one-time code of 8 random letters and digits. Show it only in the owner chat with Grok Bot. Never write it to a file. It is valid for 30 minutes.
-2. Send `ask_owner_link` with `{owner_link}` set to `https://t.me/<bot username>?start=owner-<code>` and `{setup_code}` set to the code. The owner opens the link on their phone and presses **Start**, or opens the bot and sends the code.
-3. Call `getUpdates` without an `offset` (this confirms nothing), with `allowed_updates` `["message"]`. Look for a private-chat message from a user who is not a bot, sent after the code was made, whose text is exactly `/start owner-<code>` or the code.
-4. Exactly one sender matches: set `telegram.owner_user_id` to that sender's `from.id`, `telegram.owner_link` to `linked` with the time, and append `telegram.owner_linked`. Do not reply in Telegram; this is still `dry_run`.
-5. Nothing matches: check the webhook (above) and try once more. Two different senders match: the code leaked. Set `failed`, make a new code, and try again. A failed or missing link blocks go-live.
+1. Use a dedicated bot. Explain that scanning may confirm old pages of updates and get the owner’s OK before draining them.
+2. Make a fresh one-time code of eight random letters and digits. Show it only in the owner chat with Grok Bot, and send `ask_owner_link` with the deep link `https://t.me/<bot username>?start=owner-<code>`. The owner presses **Start** or sends the code directly. The code lasts 30 minutes.
+3. Run `python3 tools/telegram_api.py --workspace <workspace> --setup-drain getUpdates` with a JSON object containing the code and its creation time (Unix seconds in the `issued_at` field) piped on standard input. Keep the code out of files and command-line arguments. The helper starts without an offset, then advances past each full page of 100 until a short page. It matches only a non-bot private message with equal `from.id` and `chat.id`, sent within the code’s validity window with text exactly equal to the code or `/start owner-<code>`.
+4. On exit 0 with exactly one distinct candidate, set `telegram.owner_user_id` to that id, set `telegram.owner_link` to `linked` with the time, and append `telegram.owner_linked`. There is no Telegram reply during dry run.
+5. With no match, check the webhook and try again with a fresh code. If several senders match, set `failed` and use a fresh code. An interrupted drain can already have confirmed earlier pages, so retry with a fresh code and have the owner send it again.
 
 Only the numeric id counts. A username or display name never identifies the owner; anyone can choose any display name. If the owner wants to rehearse as a customer, they need a second Telegram account: the owner's own id is never handled as a customer.
 
@@ -107,11 +116,11 @@ Every outbound message goes through the conversation's `outbox` first (see `docs
 
 ### Owner approves each send
 
-1. Compose the reply. Write the booking and conversation files, add outbox items with `status: drafted`, then append `telegram.reply.drafted`.
+1. Compose the reply. Commit the booking and conversation changes, outbox items with `status: drafted`, and `telegram.reply.drafted` together.
 2. Send the owner `owner_draft_ready` with the draft text in the owner chat (and in the owner's Telegram chat with the bot when `handoff.yaml` has a `telegram_owner` channel).
-3. `SEND <conversation id>` from an owner channel sends the open draft with the steps in [Sending](#sending). `DISCARD <conversation id>` sets `discarded`; do not draft the same reply again on your own. If the owner asks for a change in the owner chat, update the draft text, set `edited_by_owner: true`, and show it again.
+3. `SEND <conversation id>` from an owner channel changes the open draft to `queued` with `approved_at` in the same commit as the command. Dispatch it with [Sending](#sending). `DISCARD <conversation id>` sets `discarded`; do not draft the same reply again on your own. If the owner asks for a change in the owner chat, update the draft text, set `edited_by_owner: true`, and show it again.
 4. If a draft is still open after `telegram.limits.draft_wait_minutes`, mark it `expired` and send `owner_draft_waiting` once. A later `SEND` for that conversation builds a fresh draft from the current files (re-check availability if the reply depends on it) and shows it again.
-5. Only one open draft per conversation. Later customer messages wait until that draft is sent, discarded, or expired, then get one combined reply.
+5. Only one open turn per conversation. Later messages can wait for one combined reply. Apply STOP immediately.
 
 Booking timers start when the customer could see the message. A hold's `expires_at` counts from the time the `confirm_details` message is marked `sent`, not from the draft.
 
@@ -123,12 +132,10 @@ Compose and write the files, add outbox items with `status: queued`, then send t
 
 ### Sending
 
-1. Check `telegram-sync.yaml`: status `ok`, no `backoff_until` in the future, and the day and per-run budgets not used up. If anything blocks, leave the items where they are.
-2. Set the item to `sending` with `attempted_at`, then call `sendMessage` with `chat_id` = `telegram_chat_id` and the plain text. No `parse_mode`, no keyboard, no link preview tricks.
-3. `ok: true`: set `sent`, `sent_at`, and `telegram_message_id` from `result.message_id`, append the text to `history`, count it in `sends`, and append `telegram.reply.sent`.
-4. Telegram error: see [Errors and limits](#errors-and-limits).
-5. No answer, a timeout, or exit code 2: set `unknown` and append `telegram.reply.unknown`. A bot cannot read back what it sent, so never resend on your own. Send `owner_send_unknown` once. `SEND <conversation id>` from the owner sends it again under the same outbox id; `DISCARD` drops it.
-6. Wait at least one second between parts and between messages to the same chat. Send parts in order. If a part fails, stop that turn.
+1. Use the shared lease after committing local effects. A customer send requires a caught-up poll under that lease and an empty pending journal. Prepare `{"chat_id": "<private chat id>", "text": "<plain text>"}` from the queued item's exact text. Apply quiet hours and conversation limits. During global pause, only explicit owner-approved `SAY` items are eligible for customer dispatch. The helper also permits configured notices to the verified owner with `--owner-notice` in place of `--outbox`.
+2. Run the guarded `sendMessage` command above. The helper checks delivery, approval, STOP, backoff, and budgets, then durably claims the item as `sending` with `attempted_at`. It counts the attempt against the shop-day and per-lease budgets. Wait at least one second between attempts to the same chat and send multipart replies in order.
+3. On success, the helper commits `sent`, `sent_at`, `telegram_message_id`, the delivered history entry, and the audit action together. Use that record to reconcile hold timers, reminders and routine state after a restart. Never send again to repair a local status.
+4. An ambiguous result or an abandoned claim becomes `unknown`. Alert the owner through Grok chat using `owner_send_unknown` from the item's `owner_alert` and clear that field with a local commit after reporting it. The owner may choose `SEND` for an eligible item with uncertain delivery, accepting possible duplication, or `DISCARD`. Record fresh approval and reuse the same outbox id. The STOP acknowledgement cannot be retried after an ambiguous attempt. If a part fails, stop that turn.
 
 ## Inbound discovery
 
@@ -146,30 +153,25 @@ If the routine tool cannot change frequency by time of day, register one routine
 
 Each run:
 
-1. **Gate.** If `mode` is not `live`, stop. If the sync `status` is `paused_by_owner`, `unauthorized`, or `conflict`, stop. If `backoff_until` is in the future, stop.
-2. **Lease.** If `lock.expires_at` is in the future, another run is working: append `telegram.lock.skipped` and stop. Otherwise write your own holder and an expiry 10 minutes ahead.
-3. **Read.** Call `getUpdates` with `offset` = `last_update_id` + 1 (no `offset` when it is 0), `limit` = `updates_limit`, `timeout` = `long_poll_seconds`, and `allowed_updates` `["message"]`. If the previous successful poll that returned anything is more than six days old, call once without `offset` instead; you dedupe below.
-4. **Sort** the updates by `update_id`. Drop every id already in `recent_update_ids` or in any conversation's history (append `telegram.message.duplicate_ignored` once per run, with the count).
-5. **Filter.** Ignore, and only count, any update that is not a `message`, any message whose `chat.type` is not `private`, and any message whose `from.is_bot` is true. Do not record their text. If a group or channel shows up, tell the owner once that the bot was added there and suggest removing it and disabling groups in BotFather.
-6. **Owner.** A private message whose `from.id` equals `telegram.owner_user_id` is the owner, never a customer. Run an owner command it contains (see [Owner commands](#owner-commands)); ignore anything else. Do not store it in a conversation.
-7. **Handle** each customer message in update order with `docs/runtime.md`. Several unprocessed messages from one chat get one combined reply.
-8. **Commit.** After a message is recorded in its conversation (with its reply in the outbox, or its `no_reply_reason`), or after an update is ignored, add its `update_id` to `recent_update_ids` (keep the last 500) and set `last_update_id` to it. Save the sync file. Never move `last_update_id` past an update you have not recorded or ignored.
-9. **More.** If the batch was full and `max_batches` is not reached, read again from the new `last_update_id`.
-10. **Send** queued items (auto-send) and drafts the owner approved, within the budgets.
-11. **Release.** Set `last_poll_finished_at`, clear the lease, and append `telegram.polled` with counts in `result`, such as `updates=4 new=2 ignored=1`.
+1. Confirm the workspace is live. Acquire the shared lease with `python3 tools/telegram_state.py --workspace "$workspace" acquire`. If another run holds it, return. Keep the returned holder and pass it as `--lease "$lease"` on each subsequent state/API call. All runtime writers, including reminders, daily sweep and owner sends, use this lease. Renew before ten minutes elapse with the `renew` command, and release with `release` when done. A stale holder cannot commit. The helper replays interrupted file transactions and turns abandoned `sending` claims into `unknown` with an owner alert when it acquires a new lease.
+2. Run `python3 tools/telegram_state.py --workspace "$workspace" --lease "$lease" pending` and process existing pending updates oldest first. Then use the guarded `getUpdates` command above, even if the owner paused customer replies. Follow the quiet-hours schedule. The helper stops during backoff or a permanent channel fault. It derives `offset` from the last handled update. After six days without a nonempty page it omits the old offset, so Telegram can start a new id sequence.
+3. A successful poll saves the entire page to the pending journal before returning. Re-read with `pending`. Ignored updates carry only id and reason. If a group or channel appears, tell the owner once so they can remove the bot. A verified owner update goes to the owner-command path, never a customer conversation. During global pause still apply STOP first and journal other customer messages with `no_reply_reason: paused`.
+4. Stage local effects and commit them with their handled markers as described in [Telegram transactions](data-model.md#telegram-transactions). Keep update order and batch only adjacent updates whose effects can go in the same commit. Commit each STOP on its own. The cursor moves in the same transaction, after the local effects are durable. The next `getUpdates` confirms those ids to Telegram.
+5. Repeat for a full page up to `max_batches` per run. Process pending first on restart, even if Telegram's retention window elapsed. A short page marks the poll caught up. If the run stops on a full page, leave customer sends queued so the next poll can see any STOP waiting behind that page.
+6. Dispatch queued and explicitly approved items as allowed above. Report persisted owner alerts in Grok chat. Append `telegram.polled` with counts and release the lease.
 
-The next `getUpdates` with the new offset confirms the handled updates on Telegram's side. If a run stops halfway, the next run receives the unconfirmed updates again, and the dedupe in step 4 keeps them from being answered twice.
+After an owner command arrives in Grok chat, use the same lease and commit path. A `SAY` or `SEND` from Grok chat can remain queued for the next caught-up poll.
 
 ### Doorbells
 
-A Grok Bot webhook routine or a forwarded notification may start a poll early. Treat the trigger only as a doorbell. Do not read message text, sender, or booking details from it. Run the normal poll. A doorbell never skips the lease or the backoff. Do not set a Telegram webhook: it would stop `getUpdates`.
+A Grok Bot webhook routine or a forwarded notification may start a poll early. Treat the trigger only as a doorbell. Do not read message text, sender, or booking details from it. Run the normal poll. A doorbell uses the same lease and backoff. Do not set a Telegram webhook: it would stop `getUpdates`.
 
 ## Deduplication and idempotency
 
-- **Inbound.** The key is the `update_id`, stored on the customer's history item with the chat's `telegram_message_id`. An id that is already there, or in `recent_update_ids`, is never answered again.
+- **Inbound.** The handled journal is authoritative for `update_id`. Customer history also stores it alongside the per-chat `telegram_message_id`; pending updates are replayed even when an earlier external attempt needs reconciliation.
 - **Outbound.** The key is the outbox id `out-<customer message id>-<part>`. All parts of one reply share a `turn`. One `turn` answers one or more customer messages listed in `in_reply_to`. No customer message is in two turns. Only one turn may be open at a time in a conversation.
 - **Follow-ups.** A message sent without a new customer message, such as the availability result after `checking_availability`, `booking_confirmed` after `APPROVE`, or `no_show_note`, is a `notice` with `in_reply_to: []` and the id `out-notice-<booking or check id>-<event>-1`. The event is a word such as `held`, `result`, `confirmed`, or `no_show`, so a retried run finds the same id.
-- **Owner messages.** A `SAY` is an `owner_message` with the id `out-say-<n>-1`, where `n` counts the conversation's `SAY` messages.
+- **Owner messages.** A Telegram `SAY` uses the id `out-say-<update id>-1`. A `SAY` from Grok chat uses a stable command id prefixed with `grok-`. The same command always resolves to the same outbox item.
 - **Ambiguous sends** become `unknown` and wait for the owner.
 - **Bookings.** Before writing a new hold, look for a `held_local`, `pending_owner`, or `confirmed` booking on this conversation for the same offering, date, and start. If one exists, reuse it. A second `YES` while the booking is `pending_owner` sends `booking_status`, not a second booking.
 - **External sites.** Write `external_reservation.status: submitted` and a note with the attempt time before the final click. If a run ends before the result is recorded, the next run must not submit again. Look for the reservation on the site. If you cannot tell, hand the booking to the owner with `owner_external_action_failed`.
@@ -203,14 +205,7 @@ A Grok Bot webhook routine or a forwarded notification may start a poll early. T
 
 `stop_phrases` in each catalog include `STOP` and `/stop`. A stop phrase counts only when it is the whole message (case and surrounding punctuation ignored), or when the customer clearly asks the shop to stop messaging them. "Can I stop by at 3?" is not an opt-out.
 
-On opt-out:
-
-1. Set `opt_out.opted_out: true`, `opt_out.at`, and `state: closed`.
-2. Send `opt_out_ack` once. Skip every reminder and every other automated message on that thread: set the reminders to `skipped` and the routines to `cancelled`.
-3. Keep the booking. Send `owner_opt_out` so the owner can decide whether to contact the customer by hand.
-4. Append `telegram.opt_out`.
-
-A later message from the same customer is a new interaction: answer it normally, set `opt_out.opted_out: false` and `opt_out.resumed_at`, and append `telegram.opt_in_resumed`. Reminders stay off for bookings made before the opt-out. A new booking asks again through `confirm_details`.
+Apply STOP before global or thread pause, coalescing, media handling, or intent classification. Commit the STOP update and its effects together. The commit supersedes queued and drafted work and skips scheduled reminders. Dispatch re-checks persisted opt-out for every customer send. The one-part acknowledgement for the current opt-out is the only exception, and a known 429 can delay it without consuming the one delivery. See [Opt-out](runtime.md#opt-out).
 
 ## Spam, abuse, and automated senders
 
@@ -239,18 +234,21 @@ Framework budget, well below Telegram's own limits:
 | `telegram.limits.max_sends_per_day` | 500 | 5000 |
 | `telegram.limits.max_replies_per_conversation_per_hour` | 6 | 20 |
 
-Count sends in `sends`. When a budget is used up, leave items `queued` for the next run; tell the owner with `owner_telegram_degraded` if the day budget ran out.
+The helper counts send attempts in `sends`. When a budget is used up, leave items `queued` for the next run; tell the owner with `owner_telegram_degraded` if the day budget ran out.
 
 | Response | Action |
 | --- | --- |
-| 429 Too Many Requests | Stop all calls. Set `status: rate_limited` and `backoff_until` to now plus `parameters.retry_after` seconds (at least that, never less). The item goes back to `queued`. Append `telegram.rate_limited`. After a later successful run, clear `backoff_step` and append `telegram.backoff.cleared`. |
+| 429 Too Many Requests | Stop all calls. Set `status: rate_limited` and `backoff_until` to now plus `parameters.retry_after` seconds (at least that, never less). The item returns to `queued` with its existing approval. On the first successful poll at or after the deadline, clear the backoff and restore `ok` or `paused_by_owner` as appropriate. Append `telegram.backoff.cleared`. |
 | 403 "bot was blocked by the user" | That chat only: `delivery.status: blocked`, see [Conversations and chats](#conversations-and-chats). |
 | 403 "user is deactivated", 400 "chat not found" | That chat only: `delivery.status: undeliverable`, items `failed`, `owner_undeliverable`, no retry. |
+| Any other 403 | For a send, mark it `failed` with `403.forbidden` and alert the owner with `owner_send_forbidden`. For polling, set `forbidden`, record `telegram.forbidden` and alert the owner in Grok chat. No automatic retry. |
 | 400 "message is too long" | Split once (above). |
 | 400 "message text is empty" or another 400 | `failed` with the code in `error`. Tell the owner. Do not retry the same request. |
-| 401 Unauthorized | The token was revoked or replaced. `status: unauthorized`, stop every call, append `telegram.unauthorized`, send `owner_telegram_degraded`. The owner saves a new token; then verify with `getMe` again. |
-| 409 Conflict on `getUpdates` | Call `getWebhookInfo`. A webhook is set: call `deleteWebhook` once, set `webhook_cleared_at`, append `telegram.webhook_deleted`, tell the owner, and poll on the next run. No webhook: another program or routine is polling with this token. `status: conflict`, append `telegram.conflict`, `owner_telegram_degraded`, and stop until the owner fixes it. |
+| 401 Unauthorized | The token was revoked or replaced. `status: unauthorized`, stop every call, append `telegram.unauthorized`, send `owner_telegram_degraded`. The owner saves a new token and verifies the same bot with `getMe` again. |
+| 409 Conflict on `getUpdates` | Call `getWebhookInfo`. Check for a webhook or a second poller. Set `status: conflict`, append `telegram.conflict` and alert the owner. With the owner’s OK, clear a configured webhook with `--setup` and record `telegram.webhook_deleted`. |
 | 5xx, a timeout, or a network error | For `getUpdates`: `status: degraded`, try on the next run, the offset stays. For `sendMessage`: `unknown` (see [Sending](#sending)). |
+
+After the owner resolves a permanent poll fault, use the `recover-health` state command under the lease. It sets `degraded` so a new poll can verify recovery.
 
 A rate limit that comes from Grok Bot itself ("Automation run rate limit exceeded") is not retried by the product. Do the same: leave the work for the next scheduled run.
 
@@ -259,7 +257,7 @@ A rate limit that comes from Grok Bot itself ("Automation run rate limit exceede
 When Telegram, the network, or Grok Bot is down:
 
 - Set `status: degraded`, append `telegram.degraded`, and send `owner_telegram_degraded` once. On recovery set `ok` and append `telegram.recovered`.
-- Do not mark anything handled. `last_update_id` stays where it is.
+- A failed fetch leaves the cursor where it is. Continue replaying work already in the journal.
 - When it recovers, handle the backlog oldest first, one combined reply per customer.
 - Telegram keeps unconfirmed updates for about 24 hours. If polling stopped for longer, messages from that gap may be lost, and the owner cannot read the bot's chats in their own Telegram app to find them. Tell the owner the start and end of the gap so they can decide whether to post a notice on the shop's own website or listings.
 - If the customer's latest message is older than `telegram.limits.late_reply_after_minutes` (default 60), start the reply with `delayed_reply` (after the disclosure on a first reply).
@@ -283,13 +281,13 @@ The owner cannot type as the bot in the Telegram app; every message from the bot
 
 1. The customer asks for a person (`/human`, `HUMAN`, or a human phrase). `docs/runtime.md` Handoff applies.
 2. The owner sends `PAUSE <conversation id or @username>` from an owner channel.
-3. The owner sends `SAY <conversation id> <message>`. You send the owner's words exactly, after the `owner_message_label` line in the conversation's reply language, as an outbox item of kind `owner_message`. Record it in `history` as `role: owner` with its `outbound_id`. If the thread was not paused, set `state: human_paused`, `ai_paused: true`, `paused_reason: "owner replied with SAY"`, and mark open outbox items `superseded`. Append `telegram.owner_message.sent` and send `owner_say_sent`. `SAY` is a send, so it needs `mode: live`.
+3. The owner sends `SAY <conversation id> <message>`. If the customer opted out or delivery is unavailable, tell the owner and finish without a send. Otherwise, under the lease, queue their exact wording after the `owner_message_label` line as `kind: owner_message`, with `approved_at`. Set the thread to `human_paused` and supersede the previous open turn. Commit these effects and the command marker together. After actual delivery, the helper records `role: owner` and `telegram.owner_message.sent`. Tell the owner with `owner_say_sent` only after that result. STOP still applies to this destination.
 
 While a thread is paused, new customer messages are recorded with `no_reply_reason: paused`. Send `owner_paused_thread_message` at most once per hour per thread, and never on a flagged thread.
 
 `RELEASE <conversation id or @username>` hands the thread back. If the last message in the thread is the customer's and nobody answered it, answer that one message on the next poll. Otherwise wait for the customer. Do not announce the release, and do not repeat the disclosure.
 
-`PAUSE ALL` sets the sync `status: paused_by_owner` and stops every reply and reminder (owner messages from `SAY` still go out). `RELEASE ALL` sets it back to `ok`. Append `telegram.paused_all` and `telegram.released_all`. Neither changes a single thread's pause.
+`PAUSE ALL` commits `owner_paused: true` and stops automated customer delivery. Polling still handles authenticated owner commands, including `RELEASE ALL` and `SAY`, plus customer STOP. `RELEASE ALL` clears the pause without clearing any active transport fault or backoff. Append `telegram.paused_all` and `telegram.released_all`. Existing per-thread pauses stay in effect.
 
 ## Owner commands
 
@@ -321,7 +319,7 @@ Append to `data/audit.jsonl` with ids and counts only, never message text, usern
 | `telegram.owner_message.sent` | A `SAY` went out. |
 | `telegram.opt_out`, `telegram.opt_in_resumed` | Opt-out and a later return. |
 | `telegram.blocked` | A customer blocked the bot. |
-| `telegram.rate_limited`, `telegram.backoff.cleared`, `telegram.degraded`, `telegram.unauthorized`, `telegram.conflict`, `telegram.recovered` | Channel health. |
+| `telegram.rate_limited`, `telegram.backoff.cleared`, `telegram.degraded`, `telegram.unauthorized`, `telegram.conflict`, `telegram.forbidden`, `telegram.recovered` | Channel health. |
 | `telegram.paused_all`, `telegram.released_all` | Global switch. |
 
 The validator rejects a `telegram.` action not in this table.
@@ -338,8 +336,9 @@ The validator rejects a `telegram.` action not in this table.
 
 `mode: dry_run` forbids every message to a chat: no `sendMessage`, no reply, no draft shown as if it were sent, no poll routine. The only Bot API calls allowed are:
 
-- reads: `getMe`, `getWebhookInfo`, and `getUpdates` without `offset` (it confirms nothing), and
-- during setup, with the owner's OK: `deleteWebhook`, `setMyCommands`, `setMyDescription`, and `setMyShortDescription`.
+- reads: `getMe`, `getWebhookInfo`, and `getUpdates` without `offset`
+- owner-authorized setup drain: paginated `getUpdates` through `--setup-drain` for pairing or activation
+- owner-authorized setup calls through `--setup`: `deleteWebhook` preserving updates, `setMyCommands`, `setMyDescription`, and `setMyShortDescription`.
 
 You may show the owner the text you would have sent.
 

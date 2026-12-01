@@ -237,7 +237,9 @@ keys:
     {draft}
     要送出請回覆 SEND {conversation_id}，要捨棄請回覆 DISCARD {conversation_id}，或告訴我要修改哪裡。
   owner_send_unknown: |
-    我不確定上一則給 {conversation_id} 的訊息是否已送到客人那裡；Telegram 沒有回應。我不會自行重新傳送。若要再傳一次，請回覆 SEND {conversation_id}；若要捨棄，請回覆 DISCARD {conversation_id}。
+    我無法確認訊息是否已送達 {conversation_id}。請先在這裡檢查這筆訊息，再決定如何處理。重送可能會讓客人收到重複訊息。
+  owner_send_forbidden: |
+    Telegram 拒絕傳送訊息到 {conversation_id}（403）。我已記錄失敗。再次請我傳送訊息到這個對話前，請確認機器人有權存取該對話。
   owner_say_sent: |
     您的訊息已傳送到 {conversation_id}。這串對話的 AI 回覆已暫停。想讓 AI 繼續時，請傳送 RELEASE {conversation_id}。
   owner_telegram_degraded: |

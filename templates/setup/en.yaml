@@ -54,4 +54,4 @@ prompts:
   dry_run_next: |
     Dry run is on, so I will not send Telegram messages to real customers and I will not submit forms on booking sites. You can role-play a customer here. Say when you want the validator run.
   go_live_question: |
-    Going live lets me reply through the shop's Telegram bot and, after your approval settings, act on the booking sources. Do this only after the validator passes and you have read the safety summary. If you want that, reply with the exact text YES GO LIVE. Until then I stay in dry run.
+    I will register the poll and daily check, skip the updates already waiting in Telegram, and validate the workspace. Only then will I enable live replies. To authorize this, reply with the exact text YES GO LIVE.

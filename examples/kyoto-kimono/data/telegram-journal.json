@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "fictional_sample": true,
+  "pending": [],
+  "handled": [
+    {
+      "update_id": 500101,
+      "kind": "customer"
+    },
+    {
+      "update_id": 500103,
+      "kind": "customer"
+    },
+    {
+      "update_id": 500105,
+      "kind": "customer"
+    },
+    {
+      "update_id": 500201,
+      "kind": "customer"
+    },
+    {
+      "update_id": 500203,
+      "kind": "customer"
+    },
+    {
+      "update_id": 500204,
+      "kind": "customer"
+    },
+    {
+      "update_id": 500206,
+      "kind": "customer"
+    }
+  ]
+}

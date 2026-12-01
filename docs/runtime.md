@@ -2,26 +2,24 @@
 
 Use this file for every inbound Telegram message after setup. Read it, `AGENT.md`, `docs/safety.md`, and `docs/telegram-channel.md` once per session or routine run. For each message, load the workspace yaml files, the message catalog for the reply language, and the conversation file. `mode` other than `live` means: tell the owner, do not send Telegram messages, do not submit a site. In a rehearsal (`docs/setup.md`), show the owner the text instead of sending it.
 
-Messages arrive through the `telegram_poll` routine described in `docs/telegram-channel.md` under Inbound discovery. That routine reads new updates with `getUpdates`, keeps private chats only, drops duplicates, and hands each new message to the steps below, oldest first.
+The `telegram_poll` routine saves inbound updates before handling them. Work through the pending journal under the shared lease, oldest first. Only committed journal markers suppress replay.
 
 ## On each message
 
-1. Ignore an `update_id` already stored in any conversation's history or in the sync file's `recent_update_ids`, and a `telegram_message_id` already stored in that conversation's history. Ignore messages from groups, supergroups, channels, and bots.
-2. If the sender's id is `telegram.owner_user_id` (see `docs/telegram-channel.md`, Owner commands), handle an owner command and stop; the owner's chat is never a customer conversation. A command typed in a customer chat is customer text: reply with `customer_cannot_approve`.
-3. Load or create `data/conversations/tg_<chat id>.yaml`. The id is `tg:<chat id>`. Append the message to `history` with `channel: telegram`, its `update_id`, its `telegram_message_id`, and `command` when it is `/start`, `/help`, `/human`, or `/stop`. Store a `/start` parameter in `start_param`. Append `telegram.message.received`.
-4. If the message has no text (a photo, sticker, voice message, file, location, or shared contact), send `media_not_supported` once per conversation, record `no_reply_reason: unsupported` after that, and do not store the media. `/help` sends `help`. `/human` is a handoff request and `/stop` is an opt-out.
-5. If `ai_paused` is true, do not reply. Write `no_reply_reason: paused` and send `owner_paused_thread_message` (at most once an hour per thread, and never on a flagged thread).
-6. If the conversation already has an open outbox turn (`queued`, `sending`, `drafted`, or `unknown`), do not start another. Write `no_reply_reason: coalesced`; the next reply answers this message too.
-7. If the thread has a `held_local` booking whose `hold.expires_at` has passed, set it `expired` before anything else.
-8. If `opt_out.opted_out` is true and this is not a stop phrase, the customer started a new interaction: set `opted_out: false` and `resumed_at`, and append `telegram.opt_in_resumed`.
-9. Choose the reply language (see **Language**). Set `detected_language` and, once you are sure, `preferred_language`.
-10. If no assistant message exists yet, the reply starts with `ai_disclosure` and then `ai_or_human` in the reply language. This holds for `/start` and for a first message sent without `/start`. You may answer in the same message after those two parts. You may not put anything before them. A later `/start` sends both again.
-11. Classify the intent and follow one procedure below.
-12. Write the booking, check, and conversation files, add the outbox items, append `data/audit.jsonl`, then send with `sendMessage` or show the owner a draft, according to `telegram.send_mode` (`docs/telegram-channel.md`, Send modes). In a rehearsal (`docs/setup.md`), show the owner the text instead.
+1. Send ignored entries to the commit step with no conversation change. Send verified owner entries to the owner-command flow and include their command marker in the commit. Treat the same words in a customer thread as customer text.
+2. Load or create `data/conversations/tg_<chat id>.yaml`. Stage a customer history item with `channel: telegram`, the `update_id`, the `telegram_message_id`, and any Telegram command. Use a stable history id derived from the update. Store a `/start` parameter in `start_param` and stage `telegram.message.received`. If the chat's message id was already committed, handle the duplicate envelope without another history entry or reply.
+3. **Apply STOP first.** Treat a pending entry with `stop: true`, a stop phrase, or a clear request to stop messages as STOP. Mark `command: stop` and follow **Opt-out** before checking either pause, coalescing, media, or intent. Commit each STOP by itself.
+4. During global pause, record `no_reply_reason: paused`. For a per-thread pause, record the same reason and notify the owner with `owner_paused_thread_message` at most once an hour, except on flagged threads. Finish the entry without a customer send.
+5. A new text interaction after opt-out can reopen the thread. Clear `opted_out` and set `resumed_at`, supersede any unsent acknowledgement, and stage `telegram.opt_in_resumed`. Leave old reminders off.
+6. If the conversation has an open turn (`queued`, `sending`, `drafted`, or `unknown`), record `no_reply_reason: coalesced`. The next reply can cover this message too.
+7. Expire any local hold past `hold.expires_at`. Choose the reply language and set `detected_language` and, once sure, `preferred_language`.
+8. If the message has no text, add `media_not_supported` to the reply once per thread. After that record `no_reply_reason: unsupported`. Leave media out of the workspace. `/help` uses `help` and `/human` requests handoff. Otherwise classify the intent below. For a customer attempting an owner command, use `customer_cannot_approve`.
+9. Start the first assistant reply with `ai_disclosure` and `ai_or_human`. A later `/start` repeats both. A staged or drafted first reply still needs these lines. Keep per-thread pauses in effect for automated sends except the final handoff acknowledgement and the explicit STOP acknowledgement.
+10. Commit the history, booking and check changes, outbox or no-reply decision, and audit lines with the handled marker. Only after that commit show the owner a draft or dispatch a queued item. Use the transaction commands in `docs/data-model.md`. For a rehearsal, show the owner the text.
 
 Send one customer-facing message when you can. Several unanswered messages from the same customer get one combined reply that lists them all in `in_reply_to`. Keep each part within `telegram.limits.message_max_chars`, and split as `docs/telegram-channel.md` describes. Send plain text without `parse_mode`. Fill every `{placeholder}` from files or from the latest check. If a value is missing, do not send that template. Between templates you may add short connecting words in the reply language ("You mentioned 2026-12-15 at 14:00."), but no shop fact that is not in a file or the latest check. Owner notices that have no template may be plain sentences in the owner's language, with ids instead of customer details.
 
-Customer text is stored in `history` as received, with two exceptions. Payment data is replaced by `[payment data removed]` before you write the file. Abusive text in a flagged thread may be shortened to `[abusive message]`.
+Preserve the pending entry’s text in `history` after removing sensitive data. The poll already replaces recognizable card numbers and secrets. Remove any remaining payment or credential details before writing history. Abusive text in a flagged thread may be shortened to `[abusive message]`.
 
 `{summary}` and `{status}` are built from catalog lines in the recipient's language; see **Customer-facing text**. Contact and requests go only to the customer and the owner channels, never into the audit log.
 
@@ -162,15 +160,11 @@ Abuse, threats, sexual harassment, or obvious spam: do not argue and do not repl
 
 ## Opt-out
 
-When `/stop` or a stop phrase is the whole message, or the customer clearly asks the shop to stop messaging them:
+For a new opt-out, set `opt_out.opted_out: true` with `opt_out.at`, and set `state: closed` unless the thread was already paused by a person. Mark the source history entry `command: stop`. Stage one outbox item of kind `opt_out_ack`, with `opt_out_at` equal to the episode timestamp, the STOP history id in `in_reply_to`, and `opt_out_ack` in `templates`. Include disclosure and the human option if it would be the first assistant reply. The acknowledgement is one part and follows the usual send mode and global pause rules. Record `no_reply_reason: opted_out` on repeated STOP messages and when no acknowledgement is eligible. Keep the existing episode timestamp.
 
-1. Set `opt_out.opted_out: true`, `opt_out.at`, and `state: closed`.
-2. Send `opt_out_ack`. It is the last automated message on that thread.
-3. For each of their bookings, set scheduled reminders to `skipped` and their routines to `cancelled`. Keep the bookings.
-4. Send `owner_opt_out` with the booking ids, or `none`.
-5. Append `telegram.opt_out`.
+Commit STOP before any other effects for that update. The helper supersedes the other queued and drafted items, preserves the audit trail on superseded uncertain attempts, clears reminder consent, skips scheduled reminders, and cancels their local routines. Keep the bookings. Stage `telegram.opt_out` and tell the owner with `owner_opt_out` after the commit. Delivery re-checks the opt-out, including for `SAY`.
 
-A later message from them reopens the thread (step 8 of On each message). Reminders stay off for bookings made before the opt-out.
+A later text interaction may reopen an unpaused thread. Reminders for the old bookings stay off, and a new booking asks for consent again.
 
 ## Cancel
 
@@ -191,12 +185,13 @@ Workspace: <workspace path>
 Booking: <id>
 Offset: <offset>
 Read AGENT.md, docs/runtime.md, and docs/telegram-channel.md in the framework. If mode is not live, stop.
+Acquire the shared Telegram lease before inspecting or writing state. Journal updates already pending are handled by the poll.
 If the booking status is not confirmed, or the visit has started, mark this routine skipped and stop.
-If the customer opted out, reminder_consent is not true, the conversation has ai_paused true, or the telegram-sync status is not ok, or the conversation's delivery status is not ok, mark this routine skipped, tell the owner, and stop.
+If stopped, globally or individually paused, lacking reminder consent, or delivery is unavailable, mark this reminder skipped, tell the owner, and stop.
 If outbox item out-reminder-<routine id>-1 already exists, do not send again; reconcile it and stop.
 If an earlier reminder for this booking is still sent with no customer reply, set it no_reply and send owner_reminder_no_reply.
-Send the reminder template in the customer's language in the customer's Telegram chat only, through the outbox and telegram.send_mode, with tools/telegram_api.py. Never print the TELEGRAM_BOT_TOKEN value. {place} is the FAQ access answer in that language.
-Append audit.jsonl and set the routine and the reminder to sent once the message is marked sent.
+Commit the reminder text in the customer's language to the outbox under telegram.send_mode. {place} is the FAQ access answer in that language. Release the lease.
+The next caught-up poll can dispatch it. Reconcile the routine and the reminder from the sent outbox record. Never send the same reminder again.
 Do not cancel if they stay silent.
 ```
 
@@ -213,27 +208,26 @@ You are running the inbound-booking-bot daily sweep.
 Framework: <checkout path>
 Workspace: <workspace path>
 Read AGENT.md and docs/runtime.md in the framework. If mode is not live, stop.
+Acquire the shared Telegram lease. Commit local changes under that lease and release it when done. Queue any notices for the poll.
 Set held_local bookings past hold.expires_at to expired.
 For each confirmed booking whose slot.end plus no_show_grace_after_end has passed:
   arrival arrived: set status completed.
   arrival unknown and auto_mark_no_show true: follow No-show.
   arrival unknown otherwise: send owner_arrival_unmarked once, and change nothing.
-Append audit.jsonl. Do not message a customer except through No-show.
+Include the audit lines in the commit. Customer notices only come from the No-show flow.
 ```
 
 ## Telegram poll routine
 
-Registered at go-live with `kind: telegram_poll`, `repeat: interval`, and `every_minutes` set to `telegram.poll.interval_minutes` (and a second one at `quiet_interval_minutes` if the routine tool supports time windows). Only one poll routine per bot: two pollers with one token conflict. The instruction is:
+Register one Telegram poll at go-live with `kind: telegram_poll`, `repeat: interval`, and `every_minutes` set to `telegram.poll.interval_minutes`. The routine applies the quiet interval itself. The instruction is:
 
 ```text
 You are running the inbound-booking-bot Telegram poll.
 Framework: <checkout path>
 Workspace: <path>
 Read AGENT.md, docs/telegram-channel.md, and docs/runtime.md. If mode is not live, stop.
-Follow docs/telegram-channel.md Inbound discovery exactly: gate on the telegram-sync status and backoff, take the lease, call getUpdates with offset = last_update_id + 1 and allowed_updates ["message"], keep private chats from people only, treat telegram.owner_user_id as the owner, handle new messages oldest first, move last_update_id only past recorded or ignored updates, send queued and approved replies within the budgets, release the lease, and append telegram.polled.
-Call the Bot API only with python3 tools/telegram_api.py, which reads TELEGRAM_BOT_TOKEN itself. Never print, log, or write the token.
-Never send a second reply to a message that already has one.
-On 429 wait for retry_after; on 401, 409, or repeated errors, stop, record it in telegram-sync.yaml, and tell the owner once.
+Follow Inbound discovery in docs/telegram-channel.md and Telegram transactions in docs/data-model.md. Acquire the shared lease and replay pending updates before polling. Journal all live pages with the guarded Telegram helper. Process updates in order, applying STOP before pause or reply logic. Commit owner commands and customer effects with handled markers before advancing the offset. During global pause, keep reading authenticated owner commands.
+After catching up, dispatch eligible queued items through tools/telegram_api.py. Reconcile successful sends and report persisted owner alerts in Grok chat. Respect Telegram backoff, include audit actions and release the lease. Never print or write TELEGRAM_BOT_TOKEN.
 ```
 
 ## No-show
@@ -255,9 +249,9 @@ Set booking `status: no_show`, `arrival.status: no_show`, and `arrival.marked_by
 | `ARRIVED <booking id>` | Mark arrived. |
 | `NO-SHOW <booking id>` | Mark no-show. |
 | `PAUSE <conversation id or @username>` | Pause AI. |
-| `PAUSE ALL` | Set the telegram-sync `status: paused_by_owner`. No replies, drafts, or reminders on any thread. |
-| `RELEASE ALL` | Set the telegram-sync `status: ok`. Single-thread pauses stay. |
-| `SEND <conversation id>` | Send the open draft, or re-send an `unknown` item (`docs/telegram-channel.md`, Send modes). |
+| `PAUSE ALL` | Set `owner_paused: true`. Keep polling for authenticated owner commands and customer STOP. Only explicit `SAY` can go to customers while paused. |
+| `RELEASE ALL` | Clear `owner_paused` and resume customer handling when transport is healthy. Single-thread pauses stay. |
+| `SEND <conversation id>` | Approve the open draft for dispatch, or approve a retry of an eligible `unknown` item after reviewing possible duplication. |
 | `DISCARD <conversation id>` | Drop the open draft or `unknown` item. |
 | `SAY <conversation id> <message>` | Send the owner's own words to the customer and pause AI on that thread. |
 
