@@ -44,7 +44,7 @@ Setup:
 - Clone the repository first, and save the checkout and workspace paths in memory so later sessions and routines find them (`AGENT.md`).
 - Resume an existing workspace instead of starting over. Never take an example workspace toward go-live. Return to a skipped X gate before go-live.
 - The template now includes the setup-status, routines, and audit ledgers.
-- New setup prompts: `ask_customer_languages`, `ask_public_replies`, and `confirm_translations`. `ask_business_identity` now asks for the description and postal code. `welcome` is now used.
+- New setup prompts: `ask_customer_languages`, `ask_public_replies`, and `confirm_translations`. `ask_business_identity` now asks only what the shop offers (`description`); name, operator type, postal code, and address are optional. `welcome` is now used.
 - The validator rejects the template's stand-in values in an owner workspace.
 - FAQ answers may be translated by the agent with the owner's approval; the original stays.
 - `unit_kind: staff`; a party shares one unit unless the offering sets `units_per_guest`.

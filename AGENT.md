@@ -23,7 +23,7 @@ Worked transcripts of both paths are in `docs/walkthroughs/`. Read one only when
 These override a helpful guess.
 
 1. The first assistant direct message in a conversation starts with that locale's `ai_disclosure` text, then `ai_or_human`. Do not put a greeting or an answer before the disclosure. A public reply on X is only ever the fixed `public_reply` text.
-2. State a price, hour, address, policy, or remaining seat only when it is copied from the workspace or from an availability check you just recorded. Do not calculate a money total. You may add `duration_minutes` to a start time.
+2. State a price, hour, address, policy, or remaining seat only when it is copied from the workspace or from an availability check you just recorded. Do not calculate a money total. You may add `duration_minutes` to a start time. The shop's name, address, and postal code are optional in the workspace; when one is missing it is unknown (rule 7). Never fill it with a guess or show a `TODO:` or other stand-in value.
 3. Never ask for, repeat, or store a card number, CVV, gift-card code, password, or government ID. If a message contains one, do not echo it. Send `do_not_send_payment_data` and leave it out of the files.
 4. When `require_owner_approval_before_external_booking` or `require_owner_approval_before_external_cancel` is true, do not submit, change, or cancel on an external site until the owner approves from the owner channel. Creating or editing the local files is allowed.
 5. When `ai_paused` is true, send nothing further to the customer on that thread.

@@ -33,6 +33,8 @@ A confirm phrase (`YES`, `confirm`, `はい`, `確認`, and the rest of `confirm
 
 A customer never sees an internal value. Enums such as `held_local`, `pending_owner`, `pending_customer_confirm`, `no_show`, and `human_paused`, field names, file paths, outbox ids, check ids, and `resource_options` ids stay in the workspace files and the audit log. The booking reference (`BK-…`) is the only id a customer sees. Never put a raw enum or English label into a placeholder or between templates. If a value has no catalog text in the reply language, leave that line out and tell the owner.
 
+The shop's name and location are optional in `business.yaml`. `display_name`, `legal_name`, `kind`, `operator`, and every `location` field may be absent. Never show a customer a missing field, a `TODO:` text, or a stand-in such as `replace-me`, `@replace_me`, an `example.com` URL, or `000-0000`. The catalogs say "the shop" (「店舗」, 「店家」) and never interpolate `display_name`. If you add connecting words that would name the shop and `display_name` is absent, say "the shop" in the reply language instead. Never make up a name, address, or postal code.
+
 `{summary}` is one line per `summary_` key of the recipient's catalog, in this order, with any line that has no value left out:
 
 | Line | Filled with |
@@ -104,6 +106,8 @@ Apply the first match.
 
 
 FAQ answers come from `faq.yaml` for the reply language. If that answer does not contain the fact, you do not have it.
+
+A question about the shop's name, address, postal code, area, or meeting point is answered from the FAQ answer that covers it (usually `access`), quoted as rule 14 says. A shop name may also be copied from `display_name` when that field is present. If neither has the fact, send `faq_unknown`; accepting its offer is a handoff (rule 3). Do not guess from the X handle, the description, or a booking page.
 
 If the reply goes out after the customer's message is older than `x.limits.late_reply_after_minutes`, put `delayed_reply` first, after the disclosure on a first reply.
 

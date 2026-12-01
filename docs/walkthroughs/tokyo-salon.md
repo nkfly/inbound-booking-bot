@@ -49,9 +49,9 @@ Written: `languages.owner: zh-TW`, `customers: [en]`, `customer_default: en`.
 
 ### Gate `business_profile`
 
-`explain_scope`, `explain_phase_boundary`, then `ask_business_identity`. Lin gives the names, `salon`, sole proprietor, 「惠比壽站西口步行 3 分鐘，麵包店二樓」, and the postal code. The agent writes a one-sentence `description` and reads it back.
+`explain_scope`, `explain_phase_boundary`, then `ask_business_identity`, which asks only what the shop offers. Lin answers with cuts and color by two stylists. The agent writes a one-sentence `description`, reads it back, and sets the gate to `done`. Lin also volunteers the shop name, `salon`, sole proprietor, 「惠比壽站西口步行 3 分鐘，麵包店二樓」, and the postal code, so the agent writes them and makes `business.id` from the name. It did not ask for any of them, and the gate would have finished without them.
 
-> **Gap.** `business.description` is required (10+ characters) but no prompt asked for it. The template's `postal_code: "000-0000"`, `id: replace-me`, and `@replace_me` handles are not `TODO:` (their formats forbid it), and an owner workspace still containing all of them passed the validator. The prompt now asks for the description and postal code, and the validator rejects those stand-ins when `fixture` is `owner`.
+> **Gap.** `business.description` is required (10+ characters) but no prompt asked for it, while the prompt did ask for names, operator type, address, and postal code that the gate should not wait for. The template's `id: replace-me` and `@replace_me` handles are not `TODO:` (their formats forbid it), and an owner workspace still containing them passed the validator. The prompt now asks only for the description. Name, kind, operator, postal code, and address are optional, the template no longer ships stand-ins for them, and the validator rejects `replace-me`, `@replace_me`, `example.com`, and `000-0000` when `fixture` is `owner`.
 
 ### Gate `x_connector`
 
