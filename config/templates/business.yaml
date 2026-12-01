@@ -3,18 +3,7 @@ fixture: template
 mode: dry_run
 business:
   id: replace-me
-  display_name: "TODO: Shop display name"
-  legal_name: "TODO: Legal or trade name"
-  kind: other
-  operator:
-    role: sole_proprietor
   description: "TODO: One sentence about what the shop offers."
-  location:
-    country: JP
-    postal_code: "000-0000"
-    address: "TODO: Address customers may be told"
-    public_area: "TODO: Neighborhood customers may be told"
-    meeting_point: "TODO: Where customers should meet the shop"
 languages:
   owner: ja
   customers:
@@ -82,4 +71,4 @@ reminders:
   no_show_sweep_local_time: "21:00"
 data_dir: data
 notes_for_agent: |
-  Blank workspace copied from the framework templates. Replace every TODO and every replace-me, @replace_me, example.com, and 000-0000 value, set fixture to owner, and keep mode dry_run until the owner sends YES GO LIVE. Do not put customer data in the public repository.
+  Blank workspace copied from the framework templates. Replace every TODO and every replace-me, @replace_me, and example.com value, set fixture to owner, and keep mode dry_run until the owner sends YES GO LIVE. Only the description of what the shop offers is required in the business block. Add a name, kind, operator, or location only if the owner gives one; never write a stand-in for them. Do not put customer data in the public repository.

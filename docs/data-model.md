@@ -25,6 +25,8 @@ workspace/
 
 Who the shop is, which languages are on, the timezone, the X handle, whether X is connected, approval flags, reminder offsets, and `mode`. `fixture` is `template`, `example`, or `owner`. Only `owner` may become `live`, and only after `YES I UNDERSTAND`, a connected X account, a passed X read test, and `YES GO LIVE`.
 
+In the `business` block only `id` and `description` (what the shop offers) are required. `display_name`, `legal_name`, `kind`, `operator`, and `location` (with `postal_code`, `address`, `public_area`, and `meeting_point`) are optional. Write them only when the owner gives them; when present they must still be valid, and a `location` block needs `country: JP`.
+
 `x` holds the X channel settings: `send_mode`, `user_id`, `automated_label`, `dm_requests_from_everyone`, `read_test`, `privacy_policy_url`, `allowed_link_domains`, `poll`, `quiet_hours`, and `limits`. Their meaning and defaults are in `docs/x-channel.md`. `auto_send` cannot go live until `automated_label.status` is `set`.
 
 `data_dir` is a relative path inside the workspace. `notes_for_agent` is for the agent, not a customer-facing fact.

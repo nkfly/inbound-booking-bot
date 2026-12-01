@@ -12,7 +12,7 @@ Load: this file.
 
 Clone the framework (see `AGENT.md`, **Where files live**). Create the workspace by copying all of `config/templates/` to a private directory: `business.yaml`, `inventory.yaml`, `faq.yaml`, `handoff.yaml`, and `data/` with its `setup-status.yaml`, `routines.yaml`, `audit.jsonl`, and empty folders. Set `fixture: owner` on the copy. Leave `mode: dry_run`. Save the workspace path and the checkout path in Grok Bot's memory.
 
-Replace every value that starts with `TODO:`, and every stand-in that is not marked TODO because its format forbids it: `replace-me`, `@replace_me`, `example.com` URLs, and postal code `000-0000`. The validator rejects all of them in an owner workspace.
+Replace every value that starts with `TODO:`, and every stand-in that is not marked TODO because its format forbids it: `replace-me`, `@replace_me`, and `example.com` URLs. The validator rejects all of them, and a postal code `000-0000`, in an owner workspace. Optional fields that the template leaves out stay out until the owner gives a real value; never fill one with a stand-in.
 
 Do not copy `examples/` over a real shop. Those folders are fictional and must stay `fixture: example`.
 
@@ -21,7 +21,7 @@ Do not copy `examples/` over a real shop. Those folders are fictional and must s
 | Gate | Done when |
 | --- | --- |
 | `language` | The owner confirms the setup language and the customer languages. |
-| `business_profile` | Name, kind, operator role, description, public location, and timezone are filled. |
+| `business_profile` | `description` says what the shop offers, `business.id` is a real slug, and `timezone` and `currency` are set. Name, kind, operator, postal code, and address are optional and never hold this gate. |
 | `x_connector` | The connector shows the shop account, the send mode is chosen, and the read test passed. Or the owner says `SKIP` and the gate is `skipped_dry_run`. |
 | `inventory` | Offerings, hours, and at least one enabled source are filled. Hints are real, not `TODO:`. |
 | `faq` | The six required answers are in every customer language, the owner gave the facts, and the owner accepted any translation. |
@@ -53,14 +53,20 @@ Send `explain_scope`, then `explain_phase_boundary`. Answer questions from this 
 
 Load: `config/templates/business.yaml` (the copy is already in the workspace).
 
-Send `ask_business_identity`. Write `business.yaml`:
+Send `ask_business_identity`. It asks only what the shop offers. Write `business.yaml`:
 
-- `business.id`: lowercase slug
-- `display_name`, `legal_name`, `kind`, `operator.role`, and a one-sentence `description`
-- `location.country` is `JP`. Set `postal_code` to the real code, or delete the field
-- `address` and `meeting_point` only if the customer may see them; otherwise put the private detail in `notes_for_agent` and keep the public fields vague. Customers are told the place through FAQ `access`, which exists in their language
+- `description`: one sentence about the services, from the owner's answer. Read it back. This is the only required answer in this step
+- `business.id`: a lowercase slug you make yourself from the services (`hair-salon`) or a generic one (`shop`). Do not ask the owner for it
 - `timezone`: `Asia/Tokyo` unless the owner names another real zone
 - `currency`: `JPY`
+
+Do not ask for a shop name, legal or trade name, kind of business, sole proprietor or company, postal code, address, public area, or meeting point. You may say once that these can be added later. If the owner volunteers any of them, now or later, write it:
+
+- `display_name`, `legal_name`, `kind`, `operator.role`
+- a `location` block with `country: JP`, plus `postal_code`, `address`, `public_area`, or `meeting_point` as given. Write `location` only when the owner gave at least one of these; never invent an address or postal code
+- `address` and `meeting_point` only if the customer may see them; otherwise put the private detail in `notes_for_agent`. Customers are told the place through FAQ `access`, which exists in their language and is written in step 6, not here
+
+Leave every field the owner did not give out of the file. Do not write `TODO:` or a made-up value for it. The gate is `done` once `description` is filled.
 
 ## 4. X account
 
@@ -200,4 +206,4 @@ Per-booking reminders are created later, when a booking becomes `confirmed`.
 
 ## Resume
 
-If `data/setup-status.yaml` exists, continue at the first gate that is `not_started` or `blocked`. Do not ask finished questions again unless a value is missing. A `skipped_dry_run` X gate is revisited before go-live. If `fixture` is `example`, do not resume toward go-live: explain that the folder is a fictional dry run and offer to start a real workspace from `config/templates/`.
+If `data/setup-status.yaml` exists, continue at the first gate that is `not_started` or `blocked`. Do not ask finished questions again unless a required value is missing. An absent shop name, operator, kind, or location is not missing. A `skipped_dry_run` X gate is revisited before go-live. If `fixture` is `example`, do not resume toward go-live: explain that the folder is a fictional dry run and offer to start a real workspace from `config/templates/`.

@@ -2404,6 +2404,87 @@ def self_test() -> list[str]:
     errors.extend(test_parser())
     errors.extend(test_schema_and_mutations())
     errors.extend(test_groups_labels_and_statuses())
+    errors.extend(test_optional_business_profile())
+    return errors
+
+
+OPTIONAL_PROFILE_BLOCK = '''  display_name: "Kyo-Nishiki Kimono"
+  legal_name: "Kyo-Nishiki Kimono Rental (fictional sole proprietor)"
+  kind: rental
+  operator:
+    role: sole_proprietor
+'''
+OPTIONAL_LOCATION_BLOCK = '''  location:
+    country: JP
+    postal_code: "605-0000"
+    address: "1-2-3 Kasou-cho, Higashiyama-ku, Kyoto"
+    public_area: "Higashiyama, Kyoto (fictional sample)"
+    meeting_point: "Sample story only: a navy noren marked with the character 錦. This place is not real."
+'''
+
+
+def test_optional_business_profile() -> list[str]:
+    """Only the description is required; name, kind, operator, and location may be absent,
+    but a value that is present must still be valid and not a stand-in."""
+    errors = []
+    example = ROOT / "examples" / "kyoto-kimono"
+    original = (example / "business.yaml").read_text(encoding="utf-8")
+    if OPTIONAL_PROFILE_BLOCK not in original or OPTIONAL_LOCATION_BLOCK not in original:
+        return ["self-test could not strip the optional profile fields from kyoto-kimono"]
+    minimal = original.replace(OPTIONAL_PROFILE_BLOCK, "", 1).replace(OPTIONAL_LOCATION_BLOCK, "", 1)
+    schema = load_schema("business.schema.json")
+    with tempfile.TemporaryDirectory() as tmp:
+        copy_dir = Path(tmp) / "minimal"
+        shutil.copytree(example, copy_dir)
+        (copy_dir / "business.yaml").write_text(minimal, encoding="utf-8")
+        found = validate_workspace(copy_dir)
+        if found:
+            errors.append("a profile without name, kind, operator, or location was rejected")
+            errors.extend(found)
+    owner = parse_yaml(minimal.replace("fixture: example", "fixture: owner", 1), name="minimal-owner")
+    profile = owner["business"]
+    for key in ("display_name", "legal_name", "kind", "operator", "location"):
+        if key in profile:
+            errors.append(f"self-test minimal profile still has {key}")
+    if validate_instance(owner, schema, "$") or find_placeholder_values(profile, "$.business"):
+        errors.append("an owner profile with only id and description was rejected")
+    template = (ROOT / "config" / "templates" / "business.yaml").read_text(encoding="utf-8")
+    filled = parse_yaml(
+        template.replace("fixture: template", "fixture: owner", 1)
+        .replace("id: replace-me", "id: kimono-rental", 1)
+        .replace('"TODO: One sentence about what the shop offers."', '"Kimono rental and dressing for visitors."', 1)
+        .replace('"@replace_me"', '"@kimono_shop"', 1),
+        name="filled-template",
+    )
+    leftover: list[str] = []
+    find_todos(filled, "$", leftover)
+    found = validate_instance(filled, schema, "$") + find_placeholder_values(filled, "$") + leftover
+    if found:
+        errors.append("the business template with only the services filled was rejected")
+        errors.extend(found)
+    del profile["description"]
+    if not any("description" in item for item in validate_instance(owner, schema, "$")):
+        errors.append("a profile without description was accepted")
+    profile["description"] = "Kimono rental and dressing for visitors."
+    profile["location"] = {"country": "JP", "postal_code": "6050000"}
+    if not validate_instance(owner, schema, "$"):
+        errors.append("an invalid postal code was accepted")
+    profile["location"]["postal_code"] = "000-0000"
+    if not any("000-0000" in item for item in find_placeholder_values(profile, "$.business")):
+        errors.append("the 000-0000 stand-in was accepted in an owner profile")
+    profile["location"] = {"postal_code": "605-0001"}
+    if not validate_instance(owner, schema, "$"):
+        errors.append("a location block without country was accepted")
+    profile.pop("location")
+    profile["operator"] = {"role": "freelancer"}
+    if not validate_instance(owner, schema, "$"):
+        errors.append("an unknown operator role was accepted")
+    profile.pop("operator")
+    profile["display_name"] = "TODO: Shop display name"
+    todos: list[str] = []
+    find_todos(owner, "$", todos)
+    if not todos:
+        errors.append("a TODO display_name was not detected")
     return errors
 
 

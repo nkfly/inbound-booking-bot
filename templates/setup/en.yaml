@@ -12,7 +12,7 @@ prompts:
   explain_phase_boundary: |
     I will not take payments, deposits, card numbers, or gift-card codes. I will not ask customers for those in direct messages. Deposits are a later phase and are not built here.
   ask_business_identity: |
-    Tell me the shop's display name, the legal or trade name, the kind of business, whether you are a sole proprietor or a company, one sentence about what you offer, the postal code, the public area and address customers may be told, and the meeting point. Say what is fictional or private and must not be shown to customers.
+    In one sentence, what does your shop offer? For example: hair cuts and color, kimono rental, or a cooking class. That is all I need about the business for now.
   explain_x_permissions: |
     Connect the shop's own X account with Grok Bot's X connector. I need to read direct messages sent to that account, send direct messages as that account, and, only if you want public replies, read mentions and reply to posts that mention the account. That is how customers reach the shop and how I answer them. Sign in on X's own screen. Do not send me the password. The X plugin runs on your own X developer account and uses X API credits that you buy from X, so check the balance at console.x.com.
   explain_x_not_needed: |
