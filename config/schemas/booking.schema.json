@@ -43,6 +43,7 @@
     "offering_id": {"type": "string", "minLength": 1},
     "source_id": {"type": "string", "minLength": 1},
     "party_size": {"type": "integer", "minimum": 1},
+    "resource_option_ids": {"type": "array", "maxItems": 100, "items": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"}},
     "customer_name": {"type": "string", "minLength": 1},
     "contact": {"type": "string", "minLength": 3},
     "special_requests": {"type": "string", "minLength": 1},

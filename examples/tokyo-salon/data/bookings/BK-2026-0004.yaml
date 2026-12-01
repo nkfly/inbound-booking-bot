@@ -1,0 +1,39 @@
+schema_version: 1
+id: BK-2026-0004
+status: pending_owner
+created_at: "2026-12-05T09:04:30+09:00"
+updated_at: "2026-12-05T09:07:00+09:00"
+channel: x_dm
+conversation_id: "x:70000006"
+customer_handle: "@olivia_demo"
+customer_language: en
+offering_id: cut
+source_id: salon-portal
+party_size: 2
+resource_option_ids:
+  - lin
+customer_name: "Olivia Grant"
+contact: "olivia.g@example.com"
+special_requests: "NONE"
+slot:
+  date: "2026-12-06"
+  start: "13:00"
+  end: "14:00"
+  timezone: Asia/Tokyo
+hold:
+  expires_at: "2026-12-05T09:24:30+09:00"
+external_reservation:
+  status: not_submitted
+  release_status: not_needed
+  reference: ""
+  url: ""
+  notes: "Fictional. book.method handoff: after APPROVE the owner enters two cuts at 13:00 in the salon admin screen, one with 林 and one with 美香."
+owner_approval:
+  required: true
+  status: pending
+  at: ""
+arrival:
+  status: unknown
+reminders: []
+fictional_sample: true
+notes: "Walkthrough scenario 6: a group inside party_size_max with units_per_guest 1 (two stylists at once) and a named stylist. The first request for three was past the limit and was offered to the owner."

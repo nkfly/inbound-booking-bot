@@ -34,6 +34,12 @@ required_keys:
     placeholders: []
   - id: ask_special_requests
     placeholders: []
+  - id: ask_resource_option
+    placeholders: [offering, options]
+  - id: resource_option_unknown
+    placeholders: [options]
+  - id: party_size_over_limit
+    placeholders: [offering, party_size_max]
   - id: checking_availability
     placeholders: [offering, date, time, party_size]
   - id: available
@@ -86,6 +92,48 @@ required_keys:
     placeholders: []
   - id: booking_status
     placeholders: [summary, status, booking_id]
+  - id: summary_offering
+    placeholders: [offering]
+  - id: summary_when
+    placeholders: [date, start, end, timezone]
+  - id: summary_party
+    placeholders: [party_size]
+  - id: summary_resource_options
+    placeholders: [choices]
+  - id: summary_name
+    placeholders: [name]
+  - id: summary_contact
+    placeholders: [contact]
+  - id: summary_requests
+    placeholders: [special_requests]
+  - id: summary_place
+    placeholders: [place]
+  - id: summary_price
+    placeholders: [price_note]
+  - id: status_held_local
+    placeholders: []
+  - id: status_pending_customer_confirm
+    placeholders: []
+  - id: status_pending_owner
+    placeholders: []
+  - id: status_confirmed
+    placeholders: []
+  - id: status_cancelled
+    placeholders: []
+  - id: status_completed
+    placeholders: []
+  - id: status_no_show
+    placeholders: []
+  - id: status_failed
+    placeholders: []
+  - id: status_expired
+    placeholders: []
+  - id: status_checking
+    placeholders: []
+  - id: status_collecting
+    placeholders: []
+  - id: status_human_paused
+    placeholders: []
   - id: hold_expired
     placeholders: []
   - id: closed_day

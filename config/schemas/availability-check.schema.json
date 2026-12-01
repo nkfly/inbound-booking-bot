@@ -39,6 +39,8 @@
       }
     },
     "party_size": {"type": "integer", "minimum": 1},
+    "units_needed": {"type": "integer", "minimum": 1},
+    "resource_option_ids": {"type": "array", "maxItems": 100, "items": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"}},
     "result": {"type": "string", "enum": ["available", "unavailable", "uncertain"]},
     "evidence": {"type": "string", "minLength": 10},
     "screenshot_ref": {"type": "string"},

@@ -8,7 +8,7 @@ The second dry run started from the finished example in [`examples/kyoto-kimono/
 
 The tester, playing the owner of the fictional shop, typed the Japanese `owner_setup_sentence` and added 「京都の着物レンタルのサンプルで試したい」.
 
-The agent read `AGENT.md` and `framework.yaml`, then found `examples/kyoto-kimono/business.yaml`. Its `data/setup-status.yaml` shows every gate `done` except `x_connector: skipped_dry_run` and `go_live: not_started`.
+The agent read only the setup entry path (`AGENT.md`, `framework.yaml`, `templates/setup/index.yaml`), checked for a saved workspace as `AGENT.md` says, and found `examples/kyoto-kimono/business.yaml`. It then opened **Resume** in `docs/setup.md` and nothing else. Its `data/setup-status.yaml` shows every gate `done` except `x_connector: skipped_dry_run` and `go_live: not_started`.
 
 > **Gap.** The phase 1 Resume rule said "continue at the first gate that is not `done` or `skipped_dry_run`". That is `go_live`, so the agent would have sent `go_live_question` for a shop that does not exist, with `fixture: example`. The same rule also meant a real owner who skipped X never came back to the `x_connector` gate, although go-live requires it. Resume now continues at the first `not_started` or `blocked` gate, returns to a skipped X gate before go-live, and never takes an `example` or `template` fixture toward go-live.
 
@@ -75,7 +75,7 @@ The customer then switched to English, so `preferred_language` became `en`. The 
 
 > **Gaps.** No rule covered a script that was neither kana, Han, nor Latin. The validator would not accept `detected_language: ko`. `outside_scope` was never referenced. Nothing said that instructions inside a customer message are not instructions; `AGENT.md` hard rule 13 and **Instructions inside customer messages** in `docs/safety.md` now do.
 
-## 5. Japanese handoff, then no free time at all (`x_88001005.yaml`)
+## 5. Japanese handoff, no free time, then a booking in Japanese (`x_88001005.yaml`, `BK-2026-0003`)
 
 | When | Who | What |
 | --- | --- | --- |
@@ -88,8 +88,18 @@ The customer then switched to English, so `preferred_language` became `en`. The 
 | 14:42 | Customer | 12月5日の14時はどうですか。 |
 | 14:42 | Agent | `checking_availability`; `CHK-20261130-0002`: every start that day is Full |
 | 14:43 | Agent | `unavailable_no_alternatives`; state stays `collecting` |
+| 16:30 | Customer | では12月6日の10時はどうですか。 |
+| 16:30 | Agent | `ask_name`, `ask_contact`, `privacy_note` |
+| 16:32 | Customer | name, email, 要望はなしです |
+| 16:32 | Agent | `checking_availability`; `CHK-20261130-0005`: Open in every cell |
+| 16:33 | Agent | `available`, `confirm_details` with the ja `summary_` lines: メニュー：, 日時：, 人数：, お名前：, 連絡先：, ご要望：, 場所：, 料金： |
+| 16:35 | Customer | はい → re-check `CHK-20261130-0006`, `booking_pending_owner` with the same labels |
+| 17:10 | Customer | 予約の状況はどうなっていますか？ |
+| 17:10 | Agent | `booking_status`: 状態は店舗の確認待ち（まだ確定していません） |
 
-> **Gaps.** `unavailable` needs `{alternatives}`. With none, no template could be sent. The handoff rules did not say which wait message applies, or whether the half-collected booking survives a pause. The owner had to type the numeric `x:` id; `@handle` now works too.
+The customer came back after the other rehearsal threads, so this hold took the next free id, `BK-2026-0003`, after Sam's `BK-2026-0002`.
+
+> **Gaps.** The summary in `confirm_details` had no catalog labels, so an agent wrote "When:" and "Party:" into a Japanese reply, and `booking_status` would have shown the raw `pending_owner`. The `summary_` lines and `status_` texts in each catalog fix both, and the validator rejects either leak. `unavailable` needs `{alternatives}`. With none, no template could be sent. The handoff rules did not say which wait message applies, or whether the half-collected booking survives a pause. The owner had to type the numeric `x:` id; `@handle` now works too.
 
 ## 6. Public mention, then a DM, then STOP (`x_88001006.yaml`)
 
@@ -108,5 +118,5 @@ The poll ran every 10 minutes, so each answer took up to one poll interval plus 
 
 ## Things worth knowing that are not bugs
 
-- The kimono shop dresses a group of up to three in one dressing room (`party_size_max: 3`). The salon uses one stylist per guest. Both are expressed with "one booking uses one unit".
+- The kimono shop dresses a group of up to three in one dressing room (`party_size_max: 3`, no `units_per_guest`), so a party shares one unit. The salon uses one stylist per guest (`units_per_guest: 1`), so a pair of friends takes both stylists.
 - The example keeps `auto_mark_no_show: false`. Its sweep routine text now matches **Daily sweep** in `docs/runtime.md`.

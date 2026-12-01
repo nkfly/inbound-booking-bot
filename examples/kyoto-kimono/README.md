@@ -15,7 +15,7 @@ The first and last threads below are written as the shop's fictional live story 
 | `data/conversations/x_88001002.yaml` | 繁體中文 FAQ with two answers, then a card number that is redacted |
 | `data/conversations/x_88001003.yaml` | Booking `BK-2026-0002`, reminder, cancellation, owner releases the site copy |
 | `data/conversations/x_88001004.yaml` | Korean (not enabled), prompt injection, a customer typing `APPROVE` |
-| `data/conversations/x_88001005.yaml` | 日本語 handoff, owner release, closed day, no free time at all |
+| `data/conversations/x_88001005.yaml` | 日本語 handoff, owner release, closed day, no free time at all, then booking `BK-2026-0003` with a Japanese summary and status text |
 | `data/conversations/x_88001006.yaml` | 繁體中文 public mention answered only with `public_reply`, then a DM, then STOP |
 
 The step-by-step transcript is in [docs/walkthroughs/kyoto-kimono.md](../../docs/walkthroughs/kyoto-kimono.md).

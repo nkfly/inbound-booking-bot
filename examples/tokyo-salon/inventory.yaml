@@ -34,7 +34,17 @@ offerings:
     duration_minutes: 60
     buffer_minutes: 0
     party_size_min: 1
-    party_size_max: 1
+    party_size_max: 2
+    units_per_guest: 1
+    resource_options:
+      - id: lin
+        name:
+          en: "Lin (owner stylist)"
+          zh-TW: "林（店長）"
+      - id: mika
+        name:
+          en: "Mika"
+          zh-TW: "美香"
     source_id: salon-portal
     required_customer_fields:
       - date
@@ -54,7 +64,17 @@ offerings:
     duration_minutes: 150
     buffer_minutes: 0
     party_size_min: 1
-    party_size_max: 1
+    party_size_max: 2
+    units_per_guest: 1
+    resource_options:
+      - id: lin
+        name:
+          en: "Lin (owner stylist)"
+          zh-TW: "林（店長）"
+      - id: mika
+        name:
+          en: "Mika"
+          zh-TW: "美香"
     source_id: salon-portal
     required_customer_fields:
       - date
@@ -75,7 +95,9 @@ sources:
       url: "https://example.com/komorebi-hair/coupon-and-booking"
       hints:
         - "Choose the menu first: カット for cut, カット＋カラー for cut-color. The time grid appears only after a menu is chosen."
-        - "Leave the stylist as 指名なし (no preference). Do not pick a stylist."
+        - "For no preference and one guest, leave the stylist as 指名なし. The ○ there means at least one stylist is free."
+        - "For a named stylist, pick 林 for lin or 美香 for mika in the stylist menu and read that stylist's grid. Picking a stylist only filters the grid; it does not book."
+        - "For two guests, pick 林, read the grid, then pick 美香 and read it again. Both stylists must be free in every cell. The 指名なし grid cannot prove two are free."
         - "Each 30-minute cell shows ◎ or ○ or △ for free, × for full, and － or TEL for not bookable on the web. Treat － and TEL as uncertain, not free."
         - "A visit is free only if every cell it covers is free: 2 cells for cut, 5 cells for cut-color."
         - "Do not click 予約する, 次へ, or any login button during a check."

@@ -47,6 +47,12 @@ keys:
     What email address or phone number can the shop use for this reservation? Do not send card numbers or passwords.
   ask_special_requests: |
     Any notes for the shop, such as sizes, access, or the occasion? Reply NONE if there are none. Do not include payment card details.
+  ask_resource_option: |
+    For {offering} you can ask for a particular person or room: {options}. Reply NONE for no preference.
+  resource_option_unknown: |
+    I can only book these by name here: {options}. Pick one, reply NONE for no preference, or reply HUMAN and I will ask the owner.
+  party_size_over_limit: |
+    I can book {offering} for up to {party_size_max} people in this chat. For a larger group, reply HUMAN and I will ask the owner. You can also book a smaller party here.
   checking_availability: |
     Thank you. I am checking whether {offering} is free on {date} at {time} for {party_size}. Nothing is booked yet.
   available: |
@@ -107,6 +113,27 @@ keys:
   booking_status: |
     Here is what I have on file. Status: {status}. Reference {booking_id}.
     {summary}
+  summary_offering: "Offering: {offering}"
+  summary_when: "When: {date} {start}-{end} {timezone}"
+  summary_party: "Party: {party_size}"
+  summary_resource_options: "Requested: {choices}"
+  summary_name: "Name: {name}"
+  summary_contact: "Contact: {contact}"
+  summary_requests: "Requests: {special_requests}"
+  summary_place: "Place: {place}"
+  summary_price: "Price note: {price_note}"
+  status_held_local: "held for a few minutes while you check the details; not booked yet"
+  status_pending_customer_confirm: "waiting for your YES; not booked yet"
+  status_pending_owner: "waiting for the shop to confirm; not final yet"
+  status_confirmed: "confirmed"
+  status_cancelled: "cancelled"
+  status_completed: "visit completed"
+  status_no_show: "recorded as a no-show"
+  status_failed: "not booked; the shop could not accept it"
+  status_expired: "the hold ran out; not booked"
+  status_checking: "checking availability; not booked yet"
+  status_collecting: "still collecting details; not booked yet"
+  status_human_paused: "waiting for a staff member to reply"
   hold_expired: |
     That hold expired, so nothing is booked. I will check the same time again.
   closed_day: |

@@ -1,0 +1,19 @@
+schema_version: 1
+id: CHK-20261205-0002
+at: "2026-12-05T09:06:30+09:00"
+source_id: salon-portal
+method: computer_use
+url: "https://example.com/komorebi-hair/coupon-and-booking"
+offering_id: cut
+slot:
+  date: "2026-12-06"
+  start: "13:00"
+  timezone: Asia/Tokyo
+party_size: 2
+units_needed: 2
+resource_option_ids:
+  - lin
+result: available
+evidence: "Fictional sample. Re-check after YES: 林 13:00 ○, 13:30 ○; 美香 13:00 ○, 13:30 △."
+screenshot_ref: ""
+alternatives: []

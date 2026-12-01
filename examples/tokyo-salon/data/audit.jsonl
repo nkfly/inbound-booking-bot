@@ -45,3 +45,8 @@
 {"ts":"2026-12-04T21:00:00+09:00","actor":"system","action":"arrival.marked","booking_id":"BK-2026-0003","result":"owner_asked","routine_id":"daily-sweep","sample":true}
 {"ts":"2026-12-04T21:10:00+09:00","actor":"owner","action":"booking.no_show","booking_id":"BK-2026-0003","sample":true}
 {"ts":"2026-12-04T21:20:20+09:00","actor":"agent","action":"x.polled","result":"dm=2 mentions=0 new=0","sample":true}
+{"ts":"2026-12-05T09:04:00+09:00","actor":"agent","action":"availability.checked","conversation_id":"x:70000006","source_id":"salon-portal","result":"available","sample":true}
+{"ts":"2026-12-05T09:04:30+09:00","actor":"agent","action":"booking.held","booking_id":"BK-2026-0004","conversation_id":"x:70000006","sample":true}
+{"ts":"2026-12-05T09:06:30+09:00","actor":"agent","action":"availability.checked","booking_id":"BK-2026-0004","source_id":"salon-portal","result":"available","sample":true}
+{"ts":"2026-12-05T09:07:00+09:00","actor":"agent","action":"booking.pending_owner","booking_id":"BK-2026-0004","conversation_id":"x:70000006","sample":true}
+{"ts":"2026-12-05T09:50:20+09:00","actor":"agent","action":"x.polled","result":"dm=1 mentions=0 new=0","sample":true}

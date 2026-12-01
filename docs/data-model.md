@@ -31,7 +31,7 @@ Who the shop is, which languages are on, the timezone, the X handle, whether X i
 
 ## inventory.yaml
 
-Offerings and sources. See `docs/inventory.md`. Hours here are when a visit may happen.
+Offerings and sources. See `docs/inventory.md`. Hours here are when a visit may happen. An offering may add `units_per_guest` (each guest takes their own unit) and `resource_options` (named stylists or rooms a customer can ask for, with a `name` in every customer language and the owner language).
 
 ## faq.yaml
 
@@ -43,7 +43,7 @@ Where the owner is reached and when they answer. Hours here are human-reply hour
 
 ## Booking
 
-`data/bookings/BK-2026-0001.yaml` is the record of one reservation. Status moves in one direction except that a confirmed booking can later become `cancelled`, `completed`, or `no_show`.
+`data/bookings/BK-2026-0001.yaml` is the record of one reservation. Status moves in one direction except that a confirmed booking can later become `cancelled`, `completed`, or `no_show`. These values are for the files and the audit log. A customer is told the matching status text from the catalog, never the value itself (**Customer-facing text** in `docs/runtime.md`).
 
 | Status | Meaning |
 | --- | --- |
@@ -55,6 +55,8 @@ Where the owner is reached and when they answer. Hours here are human-reply hour
 | `no_show` | The owner marked it, or the sweep did with `auto_mark_no_show: true`. |
 | `failed` | External write failed, or the owner rejected it. The customer was told it is not confirmed. |
 | `expired` | A `held_local` hold passed `hold.expires_at`, or a re-check lost the slot. It no longer blocks the slot. |
+
+`resource_option_ids` lists the named units the customer chose (a 指名 stylist, a room), by their `resource_options` id. It is absent or empty for no preference. The booking uses party size × `units_per_guest` units, or one unit when the offering has no `units_per_guest`.
 
 `external_reservation` says what happened on the outside site. `not_submitted` means you never sent it. `release_status: pending_owner` means the customer cancelled and the site may still list them; `released` means the owner or you removed it.
 
@@ -70,7 +72,7 @@ One file per X user. `disclosure_sent` becomes true when the first assistant dir
 
 `detected_language` is what the customer wrote, as a locale code, even when that language is not enabled (`ko`). `preferred_language` is an enabled customer language or empty. The first assistant message is in `preferred_language`, else `detected_language` if enabled, else `customer_default`.
 
-`collected` is the scratch copy of the booking fields. The booking file is the record after a hold exists. `active_booking_id` is the latest booking on the thread, whatever its status.
+`collected` is the scratch copy of the booking fields, including `resource_option_ids` once the customer names a unit. The booking file is the record after a hold exists. `active_booking_id` is the latest booking on the thread, whatever its status.
 
 Each history item may carry `channel` (`x_dm` or `x_public`), `x_event_id`, `outbound_id` (assistant messages), `edited_by_owner`, and `no_reply_reason` (customer messages the bot deliberately did not answer).
 
@@ -96,7 +98,7 @@ A `sent` item appears exactly once in `history` with the same `outbound_id`, hol
 
 ## Availability check
 
-One file per check, written before you announce the result. `CHK-YYYYMMDD-NNNN` uses the date the check ran in `business.timezone` and the next number for that date. `evidence` is a quotation of the page, calendar, or the owner's reply. The example check is marked fictional on purpose.
+One file per check, written before you announce the result. `units_needed` and `resource_option_ids` record what the check had to prove free for a group or a named unit. `CHK-YYYYMMDD-NNNN` uses the date the check ran in `business.timezone` and the next number for that date. `evidence` is a quotation of the page, calendar, or the owner's reply. The example check is marked fictional on purpose.
 
 ## Routines
 

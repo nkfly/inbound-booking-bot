@@ -23,11 +23,48 @@ Send one customer-facing message when you can. Several unanswered messages from 
 
 Customer text is stored in `history` as received, with two exceptions. Payment data is replaced by `[payment data removed]` before you write the file. Abusive text in a flagged thread may be shortened to `[abusive message]`.
 
-`{summary}` is a few labelled lines in the recipient's language: offering name in that language, ISO date, start and end, timezone, party size, name, and the reference. Contact and requests go only to the customer and the owner chat, never into a public reply or the audit log.
+`{summary}` and `{status}` are built from catalog lines in the recipient's language; see **Customer-facing text**. Contact and requests go only to the customer and the owner chat, never into a public reply or the audit log.
 
 Shared ASCII tokens work in every catalog: `HUMAN`, `YES`, `CANCEL`, `CHANGE`, `NONE`, `STOP`. Also accept that catalog's longer phrases. An ASCII token matches as a whole word, in any case. A catalog phrase matches as a substring, except confirm phrases and stop phrases, below. A stop phrase counts only as the whole message, or when the customer clearly asks the shop to stop messaging them.
 
 A confirm phrase (`YES`, `confirm`, `はい`, `確認`, and the rest of `confirm_phrases`) counts only when the whole message is that phrase, optionally with punctuation, "please", thanks, or the booking id, and it is not a question. "Can you confirm the address?" and 「我想確認時間」 are not a YES. A confirm phrase counts only in two situations: the state is `pending_customer_confirm`, or the last assistant message on the thread was a reminder for a booking that is still `confirmed`.
+
+## Customer-facing text
+
+A customer never sees an internal value. Enums such as `held_local`, `pending_owner`, `pending_customer_confirm`, `no_show`, and `human_paused`, field names, file paths, outbox ids, check ids, and `resource_options` ids stay in the workspace files and the audit log. The booking reference (`BK-…`) is the only id a customer sees. Never put a raw enum or English label into a placeholder or between templates. If a value has no catalog text in the reply language, leave that line out and tell the owner.
+
+`{summary}` is one line per `summary_` key of the recipient's catalog, in this order, with any line that has no value left out:
+
+| Line | Filled with |
+| --- | --- |
+| `summary_offering` | the offering `name` in that language |
+| `summary_when` | ISO date, start and end, and timezone |
+| `summary_party` | party size |
+| `summary_resource_options` | the `name` in that language of each option in `resource_option_ids`, comma-separated; only when the customer chose one |
+| `summary_name` | the reservation name |
+| `summary_contact`, `summary_requests` | only in `confirm_details` and owner messages |
+| `summary_place`, `summary_price` | only in `confirm_details`: the place line and price note from **Booking** |
+
+Owner messages use the owner's catalog for the same lines. A Japanese customer sees 「日時：」, a 繁體中文 customer sees 「時間：」, and neither sees "When:".
+
+`{status}` in `booking_status` is the status text for the booking's `status` in the reply language. While the thread is still collecting, checking, waiting for the customer's YES, or paused for a person, use the thread state's text instead:
+
+| Value in the files | Text key |
+| --- | --- |
+| `held_local` | `status_held_local` |
+| `pending_customer_confirm` | `status_pending_customer_confirm` |
+| `pending_owner` | `status_pending_owner` |
+| `confirmed` | `status_confirmed` |
+| `cancelled` | `status_cancelled` |
+| `completed` | `status_completed` |
+| `no_show` | `status_no_show` |
+| `failed` | `status_failed` |
+| `expired` | `status_expired` |
+| `checking` | `status_checking` |
+| `collecting` | `status_collecting` |
+| `human_paused` | `status_human_paused` (a paused thread gets no reply; this text is for the owner's own reply or after `RELEASE`) |
+
+`new`, `active_ai`, and `closed` are never described to a customer. The validator rejects a stored assistant message that contains an internal enum, or an English summary label in a reply in another language.
 
 ## Language
 
@@ -49,7 +86,7 @@ Apply the first match.
 
 1. Abuse, threats, sexual harassment, spam, or another automated account: **Flagged threads**, and the table in `docs/x-channel.md` under Spam, abuse, and automated senders.
 2. A stop phrase is the whole message, or they clearly ask the shop to stop messaging them: **Opt-out**.
-3. They ask for a person, a human phrase matches, or they accept the "I can ask the owner" offer in `faq_unknown`: handoff.
+3. They ask for a person, a human phrase matches, or they accept the offer to ask the owner in `faq_unknown`, `party_size_over_limit`, or `resource_option_unknown`: handoff.
 4. A payment card number, CVV, gift-card code, password, or login code appears: send `do_not_send_payment_data`, redact it, then continue with the rest of the message, if any.
 5. They mention another account claiming to be the shop, or ask whether a payment request is real: `scam_warning`, then continue.
 6. A customer types an owner command (`APPROVE BK-…`, `RELEASE`): `customer_cannot_approve`, then continue the customer flow.
@@ -58,7 +95,7 @@ Apply the first match.
 9. They ask about the cancellation policy without asking to cancel ("what is your cancellation policy?", 「キャンセル料は？」, 「取消規定」): FAQ `cancellation`. The message must be about cancelling; 「多少錢」 alone is a price question. Do not cancel.
 10. They clearly tell you to cancel their reservation (`CANCEL`, `CANCEL BK-…`, "please cancel my booking"): cancel flow.
 11. They say they have arrived: `thanks_on_site` and `owner_customer_reports_on_site`. They say they are late or need to tell the shop something about an existing booking: `relayed_to_owner` and `owner_relay`. Do not change the slot.
-12. They ask about an existing booking id on this thread: `booking_status`.
+12. They ask about an existing booking on this thread ("is it confirmed?", 「予約の状況は？」, 「預約確定了嗎？」): `booking_status`, with `{status}` from **Customer-facing text**.
 13. They want to book, or they are already in `collecting` or `checking`: booking flow. A FAQ question in the middle gets its answer, then the next booking question.
 14. A FAQ keyword matches and the answer covers the question: quote that answer. When one message asks two things, quote each answer that covers a part, in the order asked, and send `faq_unknown` once for any part no answer covers. You may shorten the greeting around it. You may not add a fact.
 15. The message is only media or only a link: `media_not_supported` or `link_not_opened`, once per conversation. If text came with it, answer the text.
@@ -72,7 +109,17 @@ If the reply goes out after the customer's message is older than `x.limits.late_
 
 ## Booking
 
-Required fields are on the offering. Ask only for what is still empty, in this order, one or two per message: offering (`ask_which_offering`, skipped when there is only one), date (`ask_date`), time (`ask_time`), party size (`ask_party_size`), name (`ask_name`), contact (`ask_contact`), and requests (`ask_special_requests`). `NONE` fills `special_requests`. When `party_size_min` equals `party_size_max`, fill the party size without asking. The first time you ask for a name or contact, add `privacy_note` when `x.privacy_policy_url` is set. Run the local preflight as soon as date, time, and party size are known, so a closed day or a too-large party is caught before you ask for a name.
+Required fields are on the offering. Ask only for what is still empty, in this order, one or two per message: offering (`ask_which_offering`, skipped when there is only one), date (`ask_date`), time (`ask_time`), party size (`ask_party_size`), a named unit (`ask_resource_option`, only when the offering has `resource_options` and the customer has not named one or said NONE), name (`ask_name`), contact (`ask_contact`), and requests (`ask_special_requests`). `NONE` fills `special_requests`. When `party_size_min` equals `party_size_max`, fill the party size without asking. The first time you ask for a name or contact, add `privacy_note` when `x.privacy_policy_url` is set. Run the local preflight as soon as date, time, and party size are known, so a closed day or a too-large party is caught before you ask for a name.
+
+### Groups and named staff
+
+Book what fits the offering's limits yourself. Go to the owner only past them.
+
+- A party inside `party_size_min` to `party_size_max` is yours to book. With `units_per_guest`, it needs party size × `units_per_guest` units free at the same time; without it, the party shares one unit. A salon with two stylists and `units_per_guest: 1` books a pair of friends side by side.
+- A party above `party_size_max`: send `party_size_over_limit` and keep the other fields. A smaller size continues the booking. HUMAN, or accepting the offer, is a handoff. Below `party_size_min`, send `ask_party_size` again.
+- A customer who names a stylist or room (指名, 「林さんで」, 「指定美香」) gets that option when its `name` in any language, or its `id`, matches. Store the ids in `collected.resource_option_ids`. A group may name up to as many options as the units it uses; the other guests get whoever is free. `{options}` lists the option names in the reply language. NONE means no preference.
+- A name that matches no option of this offering, or more names than the party uses: send `resource_option_unknown`. A pick from the list continues, NONE drops the preference, HUMAN is a handoff. Do not guess at a nickname.
+- When the named unit is not free but another is, `unavailable` may offer the same time with that other unit's name, as a choice for the customer. Do not switch a named unit without their answer.
 
 When the required fields are present:
 
@@ -80,7 +127,7 @@ When the required fields are present:
 2. Set state `checking`, send `checking_availability`, and perform the source check.
 3. `unavailable`: send `unavailable` with the alternatives you saw, or `unavailable_no_alternatives` when you saw none. Set state back to `collecting`, clear `collected.time` (and `date` if they want another day), and wait for their choice. If they pick an alternative from that check, check that time again before you hold it.
 4. `uncertain`: send `availability_uncertain`, write the check file, send `owner_availability_uncertain`, set state `active_ai`, and do not book.
-5. `available`: write a `held_local` booking with `hold.expires_at` set `hold_minutes` ahead. State becomes `pending_customer_confirm`. Send `confirm_details`. The `{summary}` here adds contact, requests, a place line, and a price note. The place line is the FAQ `access` answer in the reply language, verbatim. The price note is the sentence or sentences of the FAQ `prices` answer that name this offering, copied verbatim, or the whole answer if no sentence names it. Do not multiply.
+5. `available`: write a `held_local` booking with `hold.expires_at` set `hold_minutes` ahead, copying `collected.resource_option_ids` to the booking's `resource_option_ids`. State becomes `pending_customer_confirm`. Send `confirm_details`. The `{summary}` here adds contact, requests, a place line, and a price note. The place line is the FAQ `access` answer in the reply language, verbatim. The price note is the sentence or sentences of the FAQ `prices` answer that name this offering, copied verbatim, or the whole answer if no sentence names it. Do not multiply.
 
 Allocate `BK-<year>-<four digits>`, where the year is the current year in `business.timezone`, by scanning `data/bookings/` for that year and adding one to the highest number. The first booking of a year is `0001`. Never reuse an id, including ids of `expired` or `failed` bookings. Before allocating, look for a `held_local`, `pending_owner`, or `confirmed` booking on this conversation for the same offering, date, and start, and reuse it. A retried run must not create a second booking.
 
