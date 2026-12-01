@@ -1,10 +1,12 @@
 schema_version: 1
-conversation_id: "x:88001004"
-channel: x_dm
+conversation_id: "tg:88001004"
+channel: telegram
+telegram_chat_id: "88001004"
 customer:
-  x_user_id: "88001004"
-  handle: "@minji_demo"
-  display_name: "Minji"
+  telegram_user_id: "88001004"
+  username: "@minji_demo"
+  first_name: "Minji"
+  language_code: ko
 detected_language: ko
 preferred_language: en
 state: active_ai
@@ -25,8 +27,8 @@ history:
     at: "2026-11-30T16:00:20+09:00"
     role: assistant
     text: |
-      This is the shop's AI assistant. This message was written by AI, not typed by a person.
-      You can keep chatting with the AI to ask questions or make a booking, or you can ask for a person and wait. Reply HUMAN if you want the owner to take over this chat. Reply STOP if you want no more automated messages from this account.
+      This is the shop's AI assistant on Telegram. Replies in this chat are written by AI, not typed by a person.
+      You can keep chatting with the AI to ask questions or make a booking, or you can ask for a person and wait. Send /human (or HUMAN) if you want the owner to take over this chat. Send /stop (or STOP) if you want no more automated messages from this bot.
       I can reply in: English, 日本語, 繁體中文. I will keep using English until you tell me which you prefer.
   - id: m-c2
     at: "2026-11-30T16:02:00+09:00"

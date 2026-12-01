@@ -15,7 +15,6 @@ business:
     address: "1-2-3 Kasou-cho, Higashiyama-ku, Kyoto"
     public_area: "Higashiyama, Kyoto (fictional sample)"
     meeting_point: "Sample story only: a navy noren marked with the character 錦. This place is not real."
-  x_handle: "@kyonishiki_demo"
 languages:
   owner: ja
   customers:
@@ -25,38 +24,43 @@ languages:
   customer_default: en
 timezone: Asia/Tokyo
 currency: JPY
-x:
-  handle: "@kyonishiki_demo"
-  user_id: "77000001"
+telegram:
+  # bot_username and bot_id are fictional sample values. The token itself never goes in a file:
+  # it lives only in the TELEGRAM_BOT_TOKEN secret environment variable.
+  bot_username: kyonishiki_demo_bot
+  bot_id: "7700000001"
+  token_env: TELEGRAM_BOT_TOKEN
   connected: false
-  accept_dms: true
-  accept_public_replies: true
-  send_mode: owner_approves_each
-  automated_label:
-    status: set
-    managing_handle: "@owner_demo"
-  dm_requests_from_everyone: true
-  read_test:
-    status: not_run
+  verified_at: ""
+  owner_user_id: ""
+  owner_link:
+    status: not_linked
     at: ""
+  send_mode: owner_approves_each
+  chat_types:
+    - private
+  profile:
+    description_set: false
+    commands_set: false
   privacy_policy_url: "https://example.com/kyo-nishiki/privacy"
   allowed_link_domains:
     - example.com
   poll:
-    interval_minutes: 10
-    quiet_interval_minutes: 30
-    dm_page_size: 20
-    max_dm_pages: 2
+    interval_minutes: 5
+    quiet_interval_minutes: 15
+    updates_limit: 50
+    max_batches: 3
+    long_poll_seconds: 0
   quiet_hours:
     enabled: true
     start: "22:00"
     end: "08:00"
     reply_to_inbound: true
   limits:
-    dm_max_chars: 1000
-    max_dm_parts: 3
-    max_dm_sends_per_15_min: 10
-    max_dm_sends_per_day: 300
+    message_max_chars: 1500
+    max_message_parts: 3
+    max_sends_per_run: 30
+    max_sends_per_day: 500
     max_replies_per_conversation_per_hour: 6
     late_reply_after_minutes: 60
     draft_wait_minutes: 30
@@ -64,7 +68,6 @@ safety:
   require_owner_approval_before_external_booking: true
   require_owner_approval_before_external_cancel: true
   never_collect_payment_data_in_chat: true
-  move_personal_details_to_dm: true
 safety_ack:
   recorded: true
   phrase: "YES I UNDERSTAND"
@@ -88,3 +91,4 @@ notes_for_agent: |
   Fictional Kyoto kimono shop used as a worked example. Keep fixture example and mode dry_run.
   Do not contact real people, do not go live, and do not submit forms. example.com is not a shop.
   The safety acknowledgement is fictional sample data, not a real person's consent.
+  The Telegram bot username and id are fictional. No bot was created, verified, or polled, and no token exists for this sample.

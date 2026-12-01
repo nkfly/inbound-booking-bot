@@ -15,9 +15,8 @@
         "additionalProperties": false,
         "required": ["type", "target"],
         "properties": {
-          "type": {"type": "string", "enum": ["grok_chat", "x_dm", "email", "phone"]},
+          "type": {"type": "string", "enum": ["grok_chat", "telegram_owner", "email", "phone"]},
           "target": {"type": "string", "minLength": 1},
-          "x_user_id": {"type": "string", "pattern": "^[0-9]{2,20}$"},
           "note": {"type": "string"}
         }
       }
@@ -28,16 +27,9 @@
       "required": ["timezone", "weekly", "closed_dates", "inside_hours_wait_minutes", "outside_hours_expectation"],
       "properties": {
         "timezone": {"type": "string", "minLength": 1},
-        "closed_dates": {
-          "type": "array",
-          "items": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
-        },
+        "closed_dates": {"type": "array", "items": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}},
         "inside_hours_wait_minutes": {"type": "integer", "minimum": 1, "maximum": 240},
-        "outside_hours_expectation": {
-          "type": "object",
-          "minProperties": 1,
-          "additionalProperties": {"type": "string", "minLength": 1}
-        },
+        "outside_hours_expectation": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string", "minLength": 1}},
         "weekly": {
           "type": "object",
           "additionalProperties": false,
@@ -58,27 +50,23 @@
     "owner_commands": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["approve", "reject", "release", "arrived", "no_show", "pause"],
+      "required": ["approve", "reject", "release", "arrived", "no_show", "pause", "send", "discard", "say"],
       "properties": {
         "approve": {"$ref": "#/$defs/phrases"},
         "reject": {"$ref": "#/$defs/phrases"},
         "release": {"$ref": "#/$defs/phrases"},
         "arrived": {"$ref": "#/$defs/phrases"},
         "no_show": {"$ref": "#/$defs/phrases"},
-        "pause": {"$ref": "#/$defs/phrases"}
+        "pause": {"$ref": "#/$defs/phrases"},
+        "send": {"$ref": "#/$defs/phrases"},
+        "discard": {"$ref": "#/$defs/phrases"},
+        "say": {"$ref": "#/$defs/phrases"}
       }
     }
   },
   "$defs": {
-    "range": {
-      "type": "string",
-      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]$"
-    },
+    "range": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]$"},
     "day": {"type": "array", "items": {"$ref": "#/$defs/range"}},
-    "phrases": {
-      "type": "array",
-      "minItems": 1,
-      "items": {"type": "string", "minLength": 1}
-    }
+    "phrases": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
   }
 }

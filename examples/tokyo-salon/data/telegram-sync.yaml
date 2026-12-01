@@ -1,0 +1,42 @@
+schema_version: 1
+fictional_sample: true
+status: ok
+updated_at: "2026-12-05T09:50:20+09:00"
+backoff_until: ""
+backoff_step: 0
+last_poll_started_at: "2026-12-05T09:50:00+09:00"
+last_poll_finished_at: "2026-12-05T09:50:20+09:00"
+last_update_id: 700057
+webhook_cleared_at: ""
+lock:
+  holder: ""
+  acquired_at: ""
+  expires_at: ""
+sends:
+  day: "2026-12-05"
+  count_day: 5
+  last_sent_at: "2026-12-05T09:40:30+09:00"
+recent_update_ids:
+  - 700001
+  - 700003
+  - 700005
+  - 700008
+  - 700011
+  - 700013
+  - 700016
+  - 700018
+  - 700021
+  - 700024
+  - 700026
+  - 700029
+  - 700030
+  - 700033
+  - 700037
+  - 700041
+  - 700043
+  - 700047
+  - 700050
+  - 700052
+  - 700055
+  - 700057
+note: "Fictional sample cursor. No real Telegram bot was polled."

@@ -2,7 +2,7 @@
 
 An open-source framework that lets a Japanese sole proprietor — a salon, a class, a guide, a small inn, a restaurant — run an AI booking assistant for foreign customers.
 
-**Grok Bot** is the assistant (its own computer, browser control, routines, and connectors, including X). **X** is the channel customers use. This repository is the instruction set the bot reads. It is not a hosted booking site, and phase 1 does not take payment.
+**Grok Bot** is the assistant (its own computer, browser control, routines, and secret environment variables). A **Telegram bot** that the shop creates for free with @BotFather is the channel customers use: they open `t.me/<your bot>` or scan its QR code and chat. Why Telegram is in [docs/roadmap.md](docs/roadmap.md). This repository is the instruction set the bot reads. It is not a hosted booking site, and phase 1 does not take payment.
 
 ## Start
 
@@ -25,7 +25,7 @@ Deposits, card holds, and gift cards are [phase 2](docs/roadmap.md) and are not 
 ```mermaid
 flowchart TD
   customer[Foreign customer]
-  x[X DMs and replies]
+  tg[Telegram bot chat]
   grok[Grok Bot]
   specs[Framework specs]
   config[Owner config]
@@ -33,7 +33,7 @@ flowchart TD
   sites[Booking sites and calendars]
   owner[Owner]
 
-  customer --> x --> grok
+  customer --> tg -->|getUpdates polling| grok
   grok --> specs
   grok --> config
   grok --> store
@@ -52,9 +52,9 @@ docs/setup.md                onboarding gates
 docs/runtime.md              what to do on each inbound message
 docs/inventory.md            browser, API, and calendar checks
 docs/data-model.md           files the agent keeps
-docs/safety.md               disclosure, APPI, fees, X rules
-docs/x-channel.md            X polling, sending, limits, rules
-docs/roadmap.md              phase 2 deposits (not built)
+docs/safety.md               disclosure, APPI, fees, Telegram rules
+docs/telegram-channel.md     BotFather setup, token, polling, sending, limits
+docs/roadmap.md              channel decision, phase 2 deposits (not built)
 docs/walkthroughs/           worked setup and customer conversations
 config/schemas/              JSON schemas
 config/templates/            blank workspace to copy
@@ -63,6 +63,7 @@ templates/setup/             setup prompts in the same languages
 examples/kyoto-kimono/       fictional dry-run shop
 examples/tokyo-salon/        fictional salon from the walkthrough
 tools/validate.py            standard-library config check
+tools/telegram_api.py        Bot API helper; reads TELEGRAM_BOT_TOKEN, never prints it
 ```
 
 Add a language by adding a locale file under both `templates/messages/` and `templates/setup/`, registering it in both `index.yaml` files, and running the validator.
@@ -79,7 +80,7 @@ That checks the framework, both catalogs, the blank template, every example, the
 
 ## Safety, short version
 
-The first reply says it is AI and offers a human. The bot does not invent prices or policies, does not ask for card numbers in DMs, and asks you before it changes an external booking site. You remain responsible for the shop. Details are in [docs/safety.md](docs/safety.md).
+The first reply says it is AI and offers a human. The bot does not invent prices or policies, does not ask for card numbers in chat, keeps the bot token only in a secret environment variable, and asks you before it changes an external booking site. You remain responsible for the shop. Details are in [docs/safety.md](docs/safety.md).
 
 ## License
 

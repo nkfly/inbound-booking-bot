@@ -1,11 +1,11 @@
 schema_version: 1
-conversation_id: "x:70000002"
-channel: x_dm
-x_dm_conversation_id: "70000002-71000001"
+conversation_id: "tg:70000002"
+channel: telegram
+telegram_chat_id: "70000002"
 customer:
-  x_user_id: "70000002"
-  handle: "@liam_demo"
-  display_name: "Liam"
+  telegram_user_id: "70000002"
+  username: "@liam_demo"
+  first_name: "Liam"
 detected_language: en
 preferred_language: en
 state: active_ai
@@ -35,51 +35,54 @@ history:
   - id: m-c1
     at: "2026-11-30T18:00:00+09:00"
     role: customer
-    channel: x_dm
-    x_event_id: "1870000000000000011"
+    channel: telegram
+    update_id: 700011
+    telegram_message_id: 11
     text: |
       Can I get a cut and color on Tuesday Dec 1 around 2pm?
   - id: m-a1
     at: "2026-11-30T18:00:20+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-m-c1-1
     text: |
-      This is the shop's AI assistant. This message was written by AI, not typed by a person.
-      You can keep chatting with the AI to ask questions or make a booking, or you can ask for a person and wait. Reply HUMAN if you want the owner to take over this chat. Reply STOP if you want no more automated messages from this account.
+      This is the shop's AI assistant on Telegram. Replies in this chat are written by AI, not typed by a person.
+      You can keep chatting with the AI to ask questions or make a booking, or you can ask for a person and wait. Send /human (or HUMAN) if you want the owner to take over this chat. Send /stop (or STOP) if you want no more automated messages from this bot.
       2026-12-01 is closed. Open days: Monday, Wednesday, Thursday, Friday, Saturday, Sunday.
   - id: m-c2
     at: "2026-11-30T18:02:00+09:00"
     role: customer
-    channel: x_dm
-    x_event_id: "1870000000000000013"
+    channel: telegram
+    update_id: 700013
+    telegram_message_id: 13
     text: |
       Ok, what about Saturday Dec 5 at 2pm?
   - id: m-a2
     at: "2026-11-30T18:02:20+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-m-c2-1
     text: |
       Thank you. I am checking whether Cut and color is free on 2026-12-05 at 14:00 for 1. Nothing is booked yet.
   - id: m-a3
     at: "2026-11-30T18:03:20+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-notice-CHK-20261130-0003-result-1
     text: |
       That time is not available. The closest options I can see: 2026-12-05 at 10:00 or 17:00 (Asia/Tokyo). Tell me another date if none of these work.
   - id: m-c3
     at: "2026-11-30T18:05:00+09:00"
     role: customer
-    channel: x_dm
-    x_event_id: "1870000000000000016"
+    channel: telegram
+    update_id: 700016
+    telegram_message_id: 16
     text: |
       10am works
   - id: m-a4
     at: "2026-11-30T18:05:20+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-m-c3-1
     text: |
       Cut and color on 2026-12-05 at 10:00. I will check that time again before holding it.
@@ -88,21 +91,22 @@ history:
   - id: m-c4
     at: "2026-11-30T18:07:00+09:00"
     role: customer
-    channel: x_dm
-    x_event_id: "1870000000000000018"
+    channel: telegram
+    update_id: 700018
+    telegram_message_id: 18
     text: |
       Liam Turner, liam.t@example.com, nothing special
   - id: m-a5
     at: "2026-11-30T18:07:20+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-m-c4-1
     text: |
       Thank you. I am checking whether Cut and color is free on 2026-12-05 at 10:00 for 1. Nothing is booked yet.
   - id: m-a6
     at: "2026-11-30T18:08:30+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-notice-BK-2026-0002-held-1
     text: |
       Cut and color looks available on 2026-12-05 at 10:00 (Asia/Tokyo) for 1. Nothing is booked yet.
@@ -119,14 +123,15 @@ history:
   - id: m-c5
     at: "2026-11-30T18:10:00+09:00"
     role: customer
-    channel: x_dm
-    x_event_id: "1870000000000000021"
+    channel: telegram
+    update_id: 700021
+    telegram_message_id: 21
     text: |
       YES
   - id: m-a7
     at: "2026-11-30T18:11:00+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-m-c5-1
     text: |
       Thank you. I have asked the owner to confirm. This is not final until they accept. Reference: BK-2026-0002.
@@ -142,7 +147,7 @@ history:
   - id: m-a8
     at: "2026-11-30T18:30:30+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-notice-BK-2026-0002-confirmed-1
     text: |
       Your reservation is confirmed. Reference: BK-2026-0002.
@@ -154,7 +159,7 @@ history:
   - id: m-a9
     at: "2026-12-04T10:00:00+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-reminder-BK-2026-0002-24h-1
     text: |
       Reminder from the shop, sent by AI. Cut and color on 2026-12-05 at 10:00 (Asia/Tokyo). Reference BK-2026-0002.
@@ -163,14 +168,15 @@ history:
   - id: m-c6
     at: "2026-12-04T10:20:00+09:00"
     role: customer
-    channel: x_dm
-    x_event_id: "1870000000000000047"
+    channel: telegram
+    update_id: 700047
+    telegram_message_id: 47
     text: |
       Sorry, something came up. CANCEL BK-2026-0002
   - id: m-a10
     at: "2026-12-04T10:20:20+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-m-c6-1
     text: |
       Cancellation received for BK-2026-0002. The shop has been notified. If a booking site still lists it, the owner will release that copy. Please do not treat this visit as confirmed.
@@ -192,7 +198,7 @@ outbox:
     created_at: "2026-11-30T18:00:05+09:00"
     updated_at: "2026-11-30T18:00:20+09:00"
     sent_at: "2026-11-30T18:00:20+09:00"
-    x_event_id: "1870000000000000012"
+    telegram_message_id: 12
   - id: out-m-c2-1
     turn: t-m-c2
     in_reply_to:
@@ -205,7 +211,7 @@ outbox:
     created_at: "2026-11-30T18:02:05+09:00"
     updated_at: "2026-11-30T18:02:20+09:00"
     sent_at: "2026-11-30T18:02:20+09:00"
-    x_event_id: "1870000000000000014"
+    telegram_message_id: 14
   - id: out-notice-CHK-20261130-0003-result-1
     turn: t-notice-CHK-20261130-0003-result
     in_reply_to: []
@@ -219,7 +225,7 @@ outbox:
     created_at: "2026-11-30T18:03:05+09:00"
     updated_at: "2026-11-30T18:03:20+09:00"
     sent_at: "2026-11-30T18:03:20+09:00"
-    x_event_id: "1870000000000000015"
+    telegram_message_id: 15
   - id: out-m-c3-1
     turn: t-m-c3
     in_reply_to:
@@ -232,7 +238,7 @@ outbox:
     created_at: "2026-11-30T18:05:05+09:00"
     updated_at: "2026-11-30T18:05:20+09:00"
     sent_at: "2026-11-30T18:05:20+09:00"
-    x_event_id: "1870000000000000017"
+    telegram_message_id: 17
   - id: out-m-c4-1
     turn: t-m-c4
     in_reply_to:
@@ -245,7 +251,7 @@ outbox:
     created_at: "2026-11-30T18:07:05+09:00"
     updated_at: "2026-11-30T18:07:20+09:00"
     sent_at: "2026-11-30T18:07:20+09:00"
-    x_event_id: "1870000000000000019"
+    telegram_message_id: 19
   - id: out-notice-BK-2026-0002-held-1
     turn: t-notice-BK-2026-0002-held
     in_reply_to: []
@@ -260,7 +266,7 @@ outbox:
     created_at: "2026-11-30T18:08:15+09:00"
     updated_at: "2026-11-30T18:08:30+09:00"
     sent_at: "2026-11-30T18:08:30+09:00"
-    x_event_id: "1870000000000000020"
+    telegram_message_id: 20
   - id: out-m-c5-1
     turn: t-m-c5
     in_reply_to:
@@ -273,7 +279,7 @@ outbox:
     created_at: "2026-11-30T18:10:45+09:00"
     updated_at: "2026-11-30T18:11:00+09:00"
     sent_at: "2026-11-30T18:11:00+09:00"
-    x_event_id: "1870000000000000022"
+    telegram_message_id: 22
   - id: out-notice-BK-2026-0002-confirmed-1
     turn: t-notice-BK-2026-0002-confirmed
     in_reply_to: []
@@ -287,7 +293,7 @@ outbox:
     created_at: "2026-11-30T18:30:15+09:00"
     updated_at: "2026-11-30T18:30:30+09:00"
     sent_at: "2026-11-30T18:30:30+09:00"
-    x_event_id: "1870000000000000023"
+    telegram_message_id: 23
   - id: out-reminder-BK-2026-0002-24h-1
     turn: t-reminder-BK-2026-0002-24h
     in_reply_to: []
@@ -301,7 +307,7 @@ outbox:
     created_at: "2026-12-04T09:59:45+09:00"
     updated_at: "2026-12-04T10:00:00+09:00"
     sent_at: "2026-12-04T10:00:00+09:00"
-    x_event_id: "1870000000000000046"
+    telegram_message_id: 46
   - id: out-m-c6-1
     turn: t-m-c6
     in_reply_to:
@@ -314,6 +320,6 @@ outbox:
     created_at: "2026-12-04T10:20:05+09:00"
     updated_at: "2026-12-04T10:20:20+09:00"
     sent_at: "2026-12-04T10:20:20+09:00"
-    x_event_id: "1870000000000000048"
+    telegram_message_id: 48
 updated_at: "2026-12-04T10:40:00+09:00"
 fictional_sample: true

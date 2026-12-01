@@ -1,13 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "conversation.schema.json",
-  "title": "Conversation state for one X customer",
+  "title": "Conversation state for one Telegram private chat",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "schema_version",
     "conversation_id",
     "channel",
+    "telegram_chat_id",
     "customer",
     "detected_language",
     "preferred_language",
@@ -23,23 +24,34 @@
   ],
   "properties": {
     "schema_version": {"type": "integer", "const": 1},
-    "conversation_id": {"type": "string", "pattern": "^x:[0-9]{2,20}$"},
-    "channel": {"type": "string", "enum": ["x_dm", "x_public"]},
+    "conversation_id": {"type": "string", "pattern": "^tg:[1-9][0-9]{4,19}$"},
+    "channel": {"type": "string", "enum": ["telegram"]},
+    "telegram_chat_id": {"$ref": "#/$defs/tg_id"},
     "customer": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["x_user_id", "handle", "display_name"],
+      "required": ["telegram_user_id"],
       "properties": {
-        "x_user_id": {"type": "string", "pattern": "^[0-9]{2,20}$"},
-        "handle": {"type": "string", "pattern": "^@[A-Za-z0-9_]{1,15}$"},
-        "display_name": {"type": "string", "minLength": 1}
+        "telegram_user_id": {"$ref": "#/$defs/tg_id"},
+        "username": {"type": "string", "pattern": "^@[A-Za-z0-9_]{4,32}$"},
+        "first_name": {"type": "string", "minLength": 1},
+        "language_code": {"type": "string", "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$"}
       }
     },
     "detected_language": {"type": "string"},
     "preferred_language": {"type": "string"},
     "state": {
       "type": "string",
-      "enum": ["new", "active_ai", "collecting", "checking", "pending_customer_confirm", "pending_owner", "human_paused", "closed"]
+      "enum": [
+        "new",
+        "active_ai",
+        "collecting",
+        "checking",
+        "pending_customer_confirm",
+        "pending_owner",
+        "human_paused",
+        "closed"
+      ]
     },
     "ai_paused": {"type": "boolean"},
     "paused_reason": {"type": "string"},
@@ -61,7 +73,7 @@
         "special_requests": {"type": "string"}
       }
     },
-    "x_dm_conversation_id": {"type": "string", "pattern": "^[0-9]{2,20}-[0-9]{2,20}$"},
+    "start_param": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
     "reminder_consent": {"type": "boolean"},
     "opt_out": {
       "type": "object",
@@ -88,7 +100,7 @@
       "additionalProperties": false,
       "required": ["status"],
       "properties": {
-        "status": {"type": "string", "enum": ["ok", "undeliverable", "unreadable"]},
+        "status": {"type": "string", "enum": ["ok", "blocked", "undeliverable"]},
         "reason": {"type": "string"},
         "at": {"$ref": "#/$defs/optional_timestamp"}
       }
@@ -105,8 +117,10 @@
           "at": {"$ref": "#/$defs/timestamp"},
           "role": {"type": "string", "enum": ["customer", "assistant", "owner", "system"]},
           "text": {"type": "string", "minLength": 1},
-          "channel": {"type": "string", "enum": ["x_dm", "x_public"]},
-          "x_event_id": {"$ref": "#/$defs/x_id"},
+          "channel": {"type": "string", "enum": ["telegram"]},
+          "update_id": {"type": "integer", "minimum": 1},
+          "telegram_message_id": {"type": "integer", "minimum": 1},
+          "command": {"type": "string", "enum": ["start", "help", "human", "stop"]},
           "outbound_id": {"$ref": "#/$defs/outbound_id"},
           "edited_by_owner": {"type": "boolean"},
           "no_reply_reason": {
@@ -118,8 +132,8 @@
               "spam",
               "abuse",
               "automated_sender",
-              "unreadable",
-              "group",
+              "unsupported",
+              "blocked",
               "owner_command",
               "no_reply_needed"
             ]
@@ -137,7 +151,7 @@
           "id": {"$ref": "#/$defs/outbound_id"},
           "turn": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
           "in_reply_to": {"type": "array", "items": {"type": "string", "minLength": 1}},
-          "kind": {"type": "string", "enum": ["reply", "public_reply", "reminder", "notice"]},
+          "kind": {"type": "string", "enum": ["reply", "reminder", "notice", "owner_message"]},
           "part": {"type": "integer", "minimum": 1, "maximum": 5},
           "parts": {"type": "integer", "minimum": 1, "maximum": 5},
           "status": {
@@ -151,7 +165,7 @@
           "updated_at": {"$ref": "#/$defs/timestamp"},
           "attempted_at": {"$ref": "#/$defs/timestamp"},
           "sent_at": {"$ref": "#/$defs/timestamp"},
-          "x_event_id": {"$ref": "#/$defs/x_id"},
+          "telegram_message_id": {"type": "integer", "minimum": 1},
           "edited_by_owner": {"type": "boolean"},
           "error": {"type": "string", "pattern": "^[a-z0-9_.-]*$"}
         }
@@ -161,15 +175,12 @@
     "fictional_sample": {"type": "boolean"}
   },
   "$defs": {
-    "timestamp": {
-      "type": "string",
-      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$"
-    },
+    "timestamp": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$"},
     "optional_timestamp": {
       "type": "string",
       "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2}))$"
     },
-    "x_id": {"type": "string", "pattern": "^[0-9]{1,20}$"},
-    "outbound_id": {"type": "string", "pattern": "^out-[A-Za-z0-9_-]+$"}
+    "outbound_id": {"type": "string", "pattern": "^out-[A-Za-z0-9_-]+$"},
+    "tg_id": {"type": "string", "pattern": "^[1-9][0-9]{4,19}$"}
   }
 }

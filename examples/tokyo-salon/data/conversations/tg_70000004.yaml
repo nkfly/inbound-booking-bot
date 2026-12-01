@@ -1,11 +1,11 @@
 schema_version: 1
-conversation_id: "x:70000004"
-channel: x_dm
-x_dm_conversation_id: "70000004-71000001"
+conversation_id: "tg:70000004"
+channel: telegram
+telegram_chat_id: "70000004"
 customer:
-  x_user_id: "70000004"
-  handle: "@anon_demo_404"
-  display_name: "anon"
+  telegram_user_id: "70000004"
+  username: "@anon_demo_404"
+  first_name: "anon"
 detected_language: en
 preferred_language: ""
 state: human_paused
@@ -30,8 +30,9 @@ history:
   - id: m-c1
     at: "2026-11-30T22:40:00+09:00"
     role: customer
-    channel: x_dm
-    x_event_id: "1870000000000000029"
+    channel: telegram
+    update_id: 700029
+    telegram_message_id: 29
     text: |
       [abusive message]
 updated_at: "2026-11-30T22:40:00+09:00"

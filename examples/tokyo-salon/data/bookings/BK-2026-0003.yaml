@@ -3,9 +3,9 @@ id: BK-2026-0003
 status: no_show
 created_at: "2026-12-01T09:31:30+09:00"
 updated_at: "2026-12-04T21:10:30+09:00"
-channel: x_dm
-conversation_id: "x:70000005"
-customer_handle: "@noah_demo"
+channel: telegram
+conversation_id: "tg:70000005"
+customer_username: "@noah_demo"
 customer_language: en
 offering_id: cut
 source_id: salon-portal

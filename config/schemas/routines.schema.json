@@ -16,13 +16,10 @@
         "required": ["id", "kind", "timezone", "run_at_local", "status", "repeat", "instruction"],
         "properties": {
           "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
-          "kind": {"type": "string", "enum": ["reminder", "no_show_sweep", "x_poll"]},
+          "kind": {"type": "string", "enum": ["reminder", "no_show_sweep", "telegram_poll"]},
           "booking_id": {"type": "string"},
           "offset_before": {"type": "string", "pattern": "^[1-9][0-9]*(m|h|d)$"},
-          "run_at_local": {
-            "type": "string",
-            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$"
-          },
+          "run_at_local": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$"},
           "timezone": {"type": "string", "minLength": 1},
           "status": {"type": "string", "enum": ["scheduled", "sent", "skipped", "cancelled", "failed"]},
           "repeat": {"type": "string", "enum": ["none", "daily", "interval"]},

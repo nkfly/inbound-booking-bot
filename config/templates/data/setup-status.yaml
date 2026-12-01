@@ -3,7 +3,7 @@ updated_at: "2026-01-01T00:00:00+09:00"
 gates:
   language: not_started
   business_profile: not_started
-  x_connector: not_started
+  telegram_bot: not_started
   inventory: not_started
   faq: not_started
   handoff: not_started

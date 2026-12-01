@@ -2,17 +2,13 @@ schema_version: 1
 channels:
   - type: grok_chat
     target: "owner chat"
-    note: "The owner's chat with Grok Bot. Notifications always go here."
-  - type: x_dm
-    target: "@owner_demo"
-    x_user_id: "66000001"
-    note: "Fictional owner handle and id. Prefer the owner's direct chat with Grok Bot for commands."
+    note: "The owner's chat with Grok Bot. Notifications always go here, and commands are accepted here. A telegram_owner channel (the owner's private chat with the bot) is added only after the owner link sets telegram.owner_user_id; this dry-run sample has no owner link."
   - type: email
     target: "owner@example.com"
     note: "Fictional address for the sample."
   - type: phone
     target: "+81-75-000-0000"
-    note: "Fictional number. Same-day emergencies only. Do not publish it in a public reply."
+    note: "Fictional number. Same-day emergencies only. The agent cannot call it."
 hours:
   timezone: Asia/Tokyo
   inside_hours_wait_minutes: 30
@@ -52,3 +48,11 @@ owner_commands:
     - "NO-SHOW"
   pause:
     - "PAUSE"
+  send:
+    - "SEND"
+    - "送信"
+  discard:
+    - "DISCARD"
+    - "破棄"
+  say:
+    - "SAY"

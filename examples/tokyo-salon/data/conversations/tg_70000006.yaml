@@ -1,11 +1,11 @@
 schema_version: 1
-conversation_id: "x:70000006"
-channel: x_dm
-x_dm_conversation_id: "70000006-71000001"
+conversation_id: "tg:70000006"
+channel: telegram
+telegram_chat_id: "70000006"
 customer:
-  x_user_id: "70000006"
-  handle: "@olivia_demo"
-  display_name: "Olivia"
+  telegram_user_id: "70000006"
+  username: "@olivia_demo"
+  first_name: "Olivia"
 detected_language: en
 preferred_language: en
 state: pending_owner
@@ -37,37 +37,39 @@ history:
   - id: m-c1
     at: "2026-12-05T09:00:00+09:00"
     role: customer
-    channel: x_dm
-    x_event_id: "1870000000000000050"
+    channel: telegram
+    update_id: 700050
+    telegram_message_id: 50
     text: |
       Hi! Can three of us get haircuts on Sunday Dec 6 at 1pm? I'd like Lin for mine.
   - id: m-a1
     at: "2026-12-05T09:00:30+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-m-c1-1
     text: |
-      This is the shop's AI assistant. This message was written by AI, not typed by a person.
-      You can keep chatting with the AI to ask questions or make a booking, or you can ask for a person and wait. Reply HUMAN if you want the owner to take over this chat. Reply STOP if you want no more automated messages from this account.
+      This is the shop's AI assistant on Telegram. Replies in this chat are written by AI, not typed by a person.
+      You can keep chatting with the AI to ask questions or make a booking, or you can ask for a person and wait. Send /human (or HUMAN) if you want the owner to take over this chat. Send /stop (or STOP) if you want no more automated messages from this bot.
       I can book Haircut (with shampoo and blow-dry) for up to 2 people in this chat. For a larger group, reply HUMAN and I will ask the owner. You can also book a smaller party here.
   - id: m-c2
     at: "2026-12-05T09:03:00+09:00"
     role: customer
-    channel: x_dm
-    x_event_id: "1870000000000000052"
+    channel: telegram
+    update_id: 700052
+    telegram_message_id: 52
     text: |
       Oh ok, my sister can't make it anyway. Just the two of us then, me with Lin and my friend with anyone. Olivia Grant, olivia.g@example.com, no requests.
   - id: m-a2
     at: "2026-12-05T09:03:30+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-m-c2-1
     text: |
       Thank you. I am checking whether Haircut (with shampoo and blow-dry) is free on 2026-12-06 at 13:00 for 2. Nothing is booked yet.
   - id: m-a3
     at: "2026-12-05T09:04:30+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-notice-BK-2026-0004-held-1
     text: |
       Haircut (with shampoo and blow-dry) looks available on 2026-12-06 at 13:00 (Asia/Tokyo) for 2. Nothing is booked yet.
@@ -85,14 +87,15 @@ history:
   - id: m-c3
     at: "2026-12-05T09:06:00+09:00"
     role: customer
-    channel: x_dm
-    x_event_id: "1870000000000000055"
+    channel: telegram
+    update_id: 700055
+    telegram_message_id: 55
     text: |
       YES
   - id: m-a4
     at: "2026-12-05T09:07:00+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-m-c3-1
     text: |
       Thank you. I have asked the owner to confirm. This is not final until they accept. Reference: BK-2026-0004.
@@ -104,14 +107,15 @@ history:
   - id: m-c4
     at: "2026-12-05T09:40:00+09:00"
     role: customer
-    channel: x_dm
-    x_event_id: "1870000000000000057"
+    channel: telegram
+    update_id: 700057
+    telegram_message_id: 57
     text: |
       Quick question, is our booking confirmed yet?
   - id: m-a5
     at: "2026-12-05T09:40:30+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-m-c4-1
     text: |
       Here is what I have on file. Status: waiting for the shop to confirm; not final yet. Reference BK-2026-0004.
@@ -133,7 +137,7 @@ outbox:
     created_at: "2026-12-05T09:00:15+09:00"
     updated_at: "2026-12-05T09:00:30+09:00"
     sent_at: "2026-12-05T09:00:30+09:00"
-    x_event_id: "1870000000000000051"
+    telegram_message_id: 51
   - id: out-m-c2-1
     turn: t-m-c2
     in_reply_to:
@@ -146,7 +150,7 @@ outbox:
     created_at: "2026-12-05T09:03:15+09:00"
     updated_at: "2026-12-05T09:03:30+09:00"
     sent_at: "2026-12-05T09:03:30+09:00"
-    x_event_id: "1870000000000000053"
+    telegram_message_id: 53
   - id: out-notice-BK-2026-0004-held-1
     turn: t-notice-BK-2026-0004-held
     in_reply_to: []
@@ -161,7 +165,7 @@ outbox:
     created_at: "2026-12-05T09:04:15+09:00"
     updated_at: "2026-12-05T09:04:30+09:00"
     sent_at: "2026-12-05T09:04:30+09:00"
-    x_event_id: "1870000000000000054"
+    telegram_message_id: 54
   - id: out-m-c3-1
     turn: t-m-c3
     in_reply_to:
@@ -174,7 +178,7 @@ outbox:
     created_at: "2026-12-05T09:06:45+09:00"
     updated_at: "2026-12-05T09:07:00+09:00"
     sent_at: "2026-12-05T09:07:00+09:00"
-    x_event_id: "1870000000000000056"
+    telegram_message_id: 56
   - id: out-m-c4-1
     turn: t-m-c4
     in_reply_to:
@@ -189,6 +193,6 @@ outbox:
     created_at: "2026-12-05T09:40:15+09:00"
     updated_at: "2026-12-05T09:40:30+09:00"
     sent_at: "2026-12-05T09:40:30+09:00"
-    x_event_id: "1870000000000000058"
+    telegram_message_id: 58
 updated_at: "2026-12-05T09:40:30+09:00"
 fictional_sample: true

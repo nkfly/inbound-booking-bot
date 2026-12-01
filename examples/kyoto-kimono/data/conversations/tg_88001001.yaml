@@ -1,11 +1,11 @@
 schema_version: 1
-conversation_id: "x:88001001"
-channel: x_dm
-x_dm_conversation_id: "77000001-88001001"
+conversation_id: "tg:88001001"
+channel: telegram
+telegram_chat_id: "88001001"
 customer:
-  x_user_id: "88001001"
-  handle: "@alextravels"
-  display_name: "Alex"
+  telegram_user_id: "88001001"
+  username: "@alextravels"
+  first_name: "Alex"
 detected_language: en
 preferred_language: en
 state: active_ai
@@ -35,28 +35,30 @@ history:
   - id: m-customer-1
     at: "2026-11-30T11:40:00+09:00"
     role: customer
-    channel: x_dm
-    x_event_id: "1863000000000000101"
+    channel: telegram
+    update_id: 500101
+    telegram_message_id: 101
     text: "Hi, can two of us rent a kimono on 2026-12-15 at 14:00?"
   - id: m-assistant-1
     at: "2026-11-30T11:41:00+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-m-customer-1-1
     text: |
-      This is the shop's AI assistant. This message was written by AI, not typed by a person.
-      You can keep chatting with the AI to ask questions or make a booking, or you can ask for a person and wait. Reply HUMAN if you want the owner to take over this chat. Reply STOP if you want no more automated messages from this account.
+      This is the shop's AI assistant on Telegram. Replies in this chat are written by AI, not typed by a person.
+      You can keep chatting with the AI to ask questions or make a booking, or you can ask for a person and wait. Send /human (or HUMAN) if you want the owner to take over this chat. Send /stop (or STOP) if you want no more automated messages from this bot.
       I can help with a booking. I have not checked availability yet. Which plan do you want, and what name and contact should I use? You mentioned two people and 2026-12-15 at 14:00.
   - id: m-customer-2
     at: "2026-11-30T11:45:00+09:00"
     role: customer
-    channel: x_dm
-    x_event_id: "1863000000000000103"
+    channel: telegram
+    update_id: 500103
+    telegram_message_id: 103
     text: "Standard plan. Alex Morgan. alex.example@example.com. No special requests."
   - id: m-assistant-2
     at: "2026-11-30T11:58:00+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-m-customer-2-1
     text: |
       Standard kimono rental looks available on 2026-12-15 at 14:00 (Asia/Tokyo) for 2. Nothing is booked yet.
@@ -73,13 +75,14 @@ history:
   - id: m-customer-3
     at: "2026-11-30T11:59:00+09:00"
     role: customer
-    channel: x_dm
-    x_event_id: "1863000000000000105"
+    channel: telegram
+    update_id: 500105
+    telegram_message_id: 105
     text: "YES"
   - id: m-assistant-3
     at: "2026-11-30T12:00:00+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-m-customer-3-1
     text: |
       Thank you. I have asked the owner to confirm. This is not final until they accept. Reference: BK-2026-0001.
@@ -91,7 +94,7 @@ history:
   - id: m-assistant-4
     at: "2026-11-30T12:07:00+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-notice-BK-2026-0001-confirmed-1
     text: |
       Your reservation is confirmed. Reference: BK-2026-0001.
@@ -113,7 +116,7 @@ outbox:
     created_at: "2026-11-30T11:40:30+09:00"
     updated_at: "2026-11-30T11:41:00+09:00"
     sent_at: "2026-11-30T11:41:00+09:00"
-    x_event_id: "1863000000000000102"
+    telegram_message_id: 102
   - id: out-m-customer-2-1
     turn: t-m-customer-2
     in_reply_to:
@@ -129,7 +132,7 @@ outbox:
     created_at: "2026-11-30T11:57:30+09:00"
     updated_at: "2026-11-30T11:58:00+09:00"
     sent_at: "2026-11-30T11:58:00+09:00"
-    x_event_id: "1863000000000000104"
+    telegram_message_id: 104
   - id: out-m-customer-3-1
     turn: t-m-customer-3
     in_reply_to:
@@ -144,7 +147,7 @@ outbox:
     created_at: "2026-11-30T11:59:30+09:00"
     updated_at: "2026-11-30T12:00:00+09:00"
     sent_at: "2026-11-30T12:00:00+09:00"
-    x_event_id: "1863000000000000106"
+    telegram_message_id: 106
   - id: out-notice-BK-2026-0001-confirmed-1
     turn: t-notice-BK-2026-0001-confirmed
     in_reply_to: []
@@ -158,6 +161,6 @@ outbox:
     created_at: "2026-11-30T12:06:30+09:00"
     updated_at: "2026-11-30T12:07:00+09:00"
     sent_at: "2026-11-30T12:07:00+09:00"
-    x_event_id: "1863000000000000108"
+    telegram_message_id: 108
 updated_at: "2026-11-30T12:07:00+09:00"
 fictional_sample: true
