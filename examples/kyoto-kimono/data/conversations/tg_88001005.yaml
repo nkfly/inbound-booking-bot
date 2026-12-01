@@ -1,10 +1,11 @@
 schema_version: 1
-conversation_id: "x:88001005"
-channel: x_dm
+conversation_id: "tg:88001005"
+channel: telegram
+telegram_chat_id: "88001005"
 customer:
-  x_user_id: "88001005"
-  handle: "@yuki_demo"
-  display_name: "Yuki"
+  telegram_user_id: "88001005"
+  username: "@yuki_demo"
+  first_name: "Yuki"
 detected_language: ja
 preferred_language: ja
 state: pending_owner
@@ -33,8 +34,8 @@ history:
     at: "2026-11-30T14:00:20+09:00"
     role: assistant
     text: |
-      こちらは店舗のAIアシスタントです。このメッセージはAIが作成したもので、担当者が手入力したものではありません。
-      このままAIと質問や予約を続けることも、担当者の返信を待っていただくこともできます。担当者を希望する場合は「担当者希望」または HUMAN と送ってください。このアカウントからの自動メッセージが不要な場合は STOP と送ってください。
+      こちらはTelegram上の店舗のAIアシスタントです。このチャットの返信はAIが作成したもので、担当者が手入力したものではありません。
+      このままAIと質問や予約を続けることも、担当者の返信を待っていただくこともできます。担当者に対応を代わってほしい場合は /human（または HUMAN）と送ってください。このボットからの自動メッセージが不要な場合は /stop（または STOP）と送ってください。
       担当者にこの会話の引き継ぎを依頼しました。担当者から返信があるか、AIに戻すまで、このスレッドではAIから連絡しません。
       本日の対応時間内であれば、担当者はおおむね 30 分以内に返信します。
   - id: m-o1
@@ -46,7 +47,7 @@ history:
     at: "2026-11-30T14:30:00+09:00"
     role: system
     text: |
-      Owner sent 戻して x:88001005 (RELEASE) in the owner chat. AI replies resumed without an announcement.
+      Owner sent 戻して tg:88001005 (RELEASE) in the owner chat. AI replies resumed without an announcement.
   - id: m-c2
     at: "2026-11-30T14:40:00+09:00"
     role: customer

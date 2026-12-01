@@ -2,6 +2,7 @@ locale: zh-TW
 label: 繁體中文
 human_request_phrases:
   - "HUMAN"
+  - "/human"
   - "請真人回覆"
   - "找店主"
 confirm_phrases:
@@ -19,14 +20,15 @@ none_phrases:
   - "無"
 stop_phrases:
   - "STOP"
+  - "/stop"
   - "停止"
   - "取消訂閱"
   - "不要再傳訊息"
 keys:
   ai_disclosure: |
-    這裡是店家的 AI 助理。這則訊息由 AI 產生，不是人員親手輸入的。
+    這裡是店家在 Telegram 上的 AI 助理。這個聊天室裡的回覆由 AI 產生，不是人員親手輸入的。
   ai_or_human: |
-    您可以繼續用 AI 詢問或預約，也可以改請店主回覆並稍候。若需要人員，請回覆「請真人回覆」或 HUMAN。若不想再收到這個帳號的自動訊息，請回覆 STOP。
+    您可以繼續用 AI 詢問或預約，也可以改請店主回覆並稍候。若想請店主接手這段對話，請傳送 /human（或 HUMAN）。若不想再收到這個機器人的自動訊息，請傳送 /stop（或 STOP）。
   language_fallback: |
     我可以回覆的語言：{languages}。在您選定之前，我會用 {default_language} 回覆。請告訴我您想用的語言。
   faq_unknown: |
@@ -141,39 +143,48 @@ keys:
     {date} 公休。營業日：{open_days}。
   customer_cannot_approve: |
     只有店主能核准、拒絕或取消外部網站上的預約。我沒有把剛才的訊息當成店主的決定。
-  public_reply: |
-    這是店家 AI 助理的自動回覆。為了保護您的個人資料，請改用私訊聯絡這個帳號，我們會在私訊繼續。請不要在這裡留下姓名或聯絡方式。
   opt_out_ack: |
-    了解。這個帳號之後不會再傳自動訊息給您。您已有的預約不會改變，店主必要時可能會直接聯絡您。若您再傳訊息過來，AI 助理會回覆。
+    了解。這個機器人之後不會再傳自動訊息給您。您已有的預約不會改變，店主必要時可能會直接聯絡您。若您再傳訊息過來，AI 助理會回覆。
   scam_warning: |
-    請注意：本店唯一的官方 X 帳號是 {handle}。我們不會在訊息中索取密碼、登入或驗證碼、卡號、提款密碼、禮物卡或加密貨幣付款。若有其他帳號自稱本店或要求這些資料，請不要回覆或付款，並向 X 檢舉。
+    請注意：本店唯一的 Telegram 機器人是 {bot_handle}。我們不會在訊息中索取密碼、Telegram 登入碼、驗證碼、卡號、提款密碼、禮物卡或加密貨幣付款。若有其他帳號自稱本店或要求這些資料，請不要回覆或付款，並在 Telegram 中檢舉。
   media_not_supported: |
-    我無法在這段對話查看照片、影片、語音或檔案。請用文字說明您的需求，或回覆「請真人回覆」或 HUMAN 等候店主。
+    我無法在這段對話查看照片、影片、語音訊息、貼圖、位置或檔案。請用文字說明您的需求，或傳送 /human 等候店主。
   link_not_opened: |
     為了安全，我不會開啟在這段對話傳來的連結。請把內容用文字寫下。
   delayed_reply: |
     抱歉回覆晚了。我們的訊息處理有所延遲。
   privacy_note: |
     您的姓名和聯絡方式只會用來處理這筆預約。隱私權政策：{privacy_url}
-  x_profile_bio: |
-    店家官方帳號。私訊由 AI 助理回覆；需要人員請回覆 HUMAN。管理者：{managing_handle}
+  help: |
+    我是這間店的 AI 助理。我會根據店家自己的資料回答問題，並協助您提出預約申請。在您回覆 YES 且店家確認之前，預約都不會成立。
+    /human - 請店家人員回覆
+    /stop - 不再接收自動訊息
+    請不要在這裡傳送卡號或密碼。
+  command_start: "開始，並看看這個助理能做什麼"
+  command_help: "這個助理能做什麼"
+  command_human: "請店家人員回覆"
+  command_stop: "停止自動訊息"
+  telegram_bot_description: |
+    店家的 AI 預約助理。它會根據店家自己的資料回答問題，並用 English、日本語或繁體中文協助您提出預約申請。回覆由 AI 產生。隨時傳送 /human 即可請店家人員回覆。請不要在這裡傳送卡號或密碼。
+  telegram_bot_about: "店家的 AI 預約助理。回覆由 AI 產生；需要人員請傳送 /human。"
+  owner_message_label: "店主親自傳送的訊息（由真人撰寫，不是 AI）："
   owner_handoff: |
     客人要求由人員回覆。
     對話：{conversation_id}
-    客人：{handle}
+    客人：{customer}
     語言：{language}
     摘要：{summary}
-    這串對話的 AI 回覆已暫停。您可以直接在 X App 回覆客人。若要交還給 AI，請在店主的對話裡傳送 RELEASE {conversation_id}。
+    這串對話的 AI 回覆已暫停。若要親自回覆客人，請傳送 SAY {conversation_id}，後面接著您的訊息。若要交還給 AI，請傳送 RELEASE {conversation_id}。
   owner_flagged_thread: |
     我已停止回覆一串對話，也沒有回答它的最後一則訊息。
     對話：{conversation_id}
-    客人：{handle}
+    客人：{customer}
     原因：{reason}
-    之後不會再傳任何訊息到這串對話。我沒有封鎖或檢舉該帳號；若您同意，可以在 X App 處理。若要讓 AI 恢復回覆，請傳送 RELEASE {conversation_id}。
+    之後不會再傳任何訊息到這串對話。我沒有檢舉該帳號；若您同意，可以在 Telegram App 處理。若要讓 AI 恢復回覆，請傳送 RELEASE {conversation_id}。
   owner_relay: |
     有客人傳來您應該看到的內容。這串對話的 AI 回覆會繼續。
     對話：{conversation_id}
-    客人：{handle}
+    客人：{customer}
     {summary}
   owner_approval_request: |
     請核准或拒絕一項外部預約操作。
@@ -211,21 +222,29 @@ keys:
     客人取消了 {booking_id}。外部預約網站尚未變更。若網站上還有這筆預約，請由您刪除，然後回覆 RELEASE {booking_id}。若允許我在該網站代為取消，請改回覆 APPROVE {booking_id}。
     {summary}
   owner_draft_waiting: |
-    給 {conversation_id} 的回覆已等候 {minutes} 分鐘，尚未送出。請在與 Bot 的對話中檢查，或直接在 X App 回覆客人。
-  owner_x_degraded: |
-    X 頻道狀態：{status}。在 {until} 之前不會送出自動回覆或提醒。{detail}
+    給 {conversation_id} 的回覆已等候 {minutes} 分鐘仍未送出，因此已失效。請傳送 SEND {conversation_id}，我會重新準備一則回覆讓您確認；或傳送 SAY {conversation_id}，後面接著您的訊息，由您親自回覆。
   owner_paused_thread_message: |
     已暫停的對話收到新訊息。
     對話：{conversation_id}
-    客人：{handle}
-    AI 仍在暫停中。請在 X App 回覆，或傳送 RELEASE {conversation_id} 交還給 AI。
-  owner_unreadable_conversation: |
-    有一段 X 對話我無法處理，所以沒有回覆。
-    對話：{conversation_id}
-    客人：{handle}
-    原因：{reason}
-    請在 X App 確認。
-  owner_manual_reply_detected: |
-    您已在 {conversation_id} 親自回覆，所以這串對話的 AI 回覆已暫停。想讓 AI 繼續時，請傳送 RELEASE {conversation_id}。
+    客人：{customer}
+    AI 仍在暫停中。請傳送 SAY {conversation_id}，後面接著您的訊息來回覆，或傳送 RELEASE {conversation_id} 交還給 AI。
   owner_opt_out: |
     {conversation_id} 的客人要求停止自動訊息。之後不會再傳自動訊息或提醒給這位客人。預約維持不變：{booking_ids}。如有需要請您親自聯絡。
+  owner_draft_ready: |
+    回覆草稿已準備好，目前還沒有送出任何內容。
+    對話：{conversation_id}
+    客人：{customer}
+    {draft}
+    要送出請回覆 SEND {conversation_id}，要捨棄請回覆 DISCARD {conversation_id}，或告訴我要修改哪裡。
+  owner_send_unknown: |
+    我不確定上一則給 {conversation_id} 的訊息是否已送到客人那裡；Telegram 沒有回應。我不會自行重新傳送。若要再傳一次，請回覆 SEND {conversation_id}；若要捨棄，請回覆 DISCARD {conversation_id}。
+  owner_say_sent: |
+    您的訊息已傳送到 {conversation_id}。這串對話的 AI 回覆已暫停。想讓 AI 繼續時，請傳送 RELEASE {conversation_id}。
+  owner_telegram_degraded: |
+    Telegram 頻道狀態：{status}。在 {until} 之前不會送出自動回覆或提醒。{detail}
+  owner_undeliverable: |
+    有一段 Telegram 對話的訊息無法送達，所以我已停止傳送到那裡。
+    對話：{conversation_id}
+    客人：{customer}
+    原因：{reason}
+    若客人再次來訊，我會照常回覆。

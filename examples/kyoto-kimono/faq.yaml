@@ -121,11 +121,11 @@ items:
       - "聯絡"
     answer:
       en: |
-        Contact the shop by direct message on this X account during setup. The sample phone +81-75-000-0000 is not a real shop number.
+        Contact the shop through this Telegram bot. Send /human if you want a person from the shop. The sample phone +81-75-000-0000 is not a real shop number.
       ja: |
-        連絡は、このXアカウントのダイレクトメッセージです。サンプルの電話 +81-75-000-0000 は実在の店の番号ではありません。
+        連絡は、このTelegramボットで受け付けます。担当者と話したい場合は /human と送ってください。サンプルの電話 +81-75-000-0000 は実在の店の番号ではありません。
       zh-TW: |
-        請用這個 X 帳號的私訊聯絡。範例電話 +81-75-000-0000 不是真實店家的號碼。
+        請透過這個 Telegram 機器人聯絡店家。若想請店家人員回覆，請傳送 /human。範例電話 +81-75-000-0000 不是真實店家的號碼。
   - id: no_show
     keywords:
       - "no-show"

@@ -1,11 +1,11 @@
 schema_version: 1
-conversation_id: "x:70000005"
-channel: x_dm
-x_dm_conversation_id: "70000005-71000001"
+conversation_id: "tg:70000005"
+channel: telegram
+telegram_chat_id: "70000005"
 customer:
-  x_user_id: "70000005"
-  handle: "@noah_demo"
-  display_name: "Noah"
+  telegram_user_id: "70000005"
+  username: "@noah_demo"
+  first_name: "Noah"
 detected_language: en
 preferred_language: en
 state: active_ai
@@ -35,23 +35,24 @@ history:
   - id: m-c1
     at: "2026-12-01T09:30:00+09:00"
     role: customer
-    channel: x_dm
-    x_event_id: "1870000000000000030"
+    channel: telegram
+    update_id: 700030
+    telegram_message_id: 30
     text: |
       Hi, can I book a haircut on Friday Dec 4 at 11:00? Noah Kim, noah.k@example.com, no requests
   - id: m-a1
     at: "2026-12-01T09:30:20+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-m-c1-1
     text: |
-      This is the shop's AI assistant. This message was written by AI, not typed by a person.
-      You can keep chatting with the AI to ask questions or make a booking, or you can ask for a person and wait. Reply HUMAN if you want the owner to take over this chat. Reply STOP if you want no more automated messages from this account.
+      This is the shop's AI assistant on Telegram. Replies in this chat are written by AI, not typed by a person.
+      You can keep chatting with the AI to ask questions or make a booking, or you can ask for a person and wait. Send /human (or HUMAN) if you want the owner to take over this chat. Send /stop (or STOP) if you want no more automated messages from this bot.
       Thank you. I am checking whether Haircut (with shampoo and blow-dry) is free on 2026-12-04 at 11:00 for 1. Nothing is booked yet.
   - id: m-a2
     at: "2026-12-01T09:31:30+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-notice-BK-2026-0003-held-1
     text: |
       Haircut (with shampoo and blow-dry) looks available on 2026-12-04 at 11:00 (Asia/Tokyo) for 1. Nothing is booked yet.
@@ -68,14 +69,15 @@ history:
   - id: m-c2
     at: "2026-12-01T09:33:00+09:00"
     role: customer
-    channel: x_dm
-    x_event_id: "1870000000000000033"
+    channel: telegram
+    update_id: 700033
+    telegram_message_id: 33
     text: |
       YES
   - id: m-a3
     at: "2026-12-01T09:34:00+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-m-c2-1
     text: |
       Thank you. I have asked the owner to confirm. This is not final until they accept. Reference: BK-2026-0003.
@@ -91,7 +93,7 @@ history:
   - id: m-a4
     at: "2026-12-02T10:05:30+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-notice-BK-2026-0003-confirmed-1
     text: |
       Your reservation is confirmed. Reference: BK-2026-0003.
@@ -103,7 +105,7 @@ history:
   - id: m-a5
     at: "2026-12-03T11:00:00+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-reminder-BK-2026-0003-24h-1
     text: |
       Reminder from the shop, sent by AI. Haircut (with shampoo and blow-dry) on 2026-12-04 at 11:00 (Asia/Tokyo). Reference BK-2026-0003.
@@ -112,7 +114,7 @@ history:
   - id: m-a6
     at: "2026-12-04T09:00:00+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-reminder-BK-2026-0003-2h-1
     text: |
       Reminder from the shop, sent by AI. Haircut (with shampoo and blow-dry) on 2026-12-04 at 11:00 (Asia/Tokyo). Reference BK-2026-0003.
@@ -131,7 +133,7 @@ history:
   - id: m-a7
     at: "2026-12-04T21:10:30+09:00"
     role: assistant
-    channel: x_dm
+    channel: telegram
     outbound_id: out-notice-BK-2026-0003-no_show-1
     text: |
       We did not record a check-in for BK-2026-0003 on 2026-12-04 at 11:00, so it is marked as a no-show and that time has been released. Reply here if this is a mistake and the owner will review it. Send a new date and time if you want another visit.
@@ -149,7 +151,7 @@ outbox:
     created_at: "2026-12-01T09:30:05+09:00"
     updated_at: "2026-12-01T09:30:20+09:00"
     sent_at: "2026-12-01T09:30:20+09:00"
-    x_event_id: "1870000000000000031"
+    telegram_message_id: 31
   - id: out-notice-BK-2026-0003-held-1
     turn: t-notice-BK-2026-0003-held
     in_reply_to: []
@@ -164,7 +166,7 @@ outbox:
     created_at: "2026-12-01T09:31:15+09:00"
     updated_at: "2026-12-01T09:31:30+09:00"
     sent_at: "2026-12-01T09:31:30+09:00"
-    x_event_id: "1870000000000000032"
+    telegram_message_id: 32
   - id: out-m-c2-1
     turn: t-m-c2
     in_reply_to:
@@ -177,7 +179,7 @@ outbox:
     created_at: "2026-12-01T09:33:45+09:00"
     updated_at: "2026-12-01T09:34:00+09:00"
     sent_at: "2026-12-01T09:34:00+09:00"
-    x_event_id: "1870000000000000034"
+    telegram_message_id: 34
   - id: out-notice-BK-2026-0003-confirmed-1
     turn: t-notice-BK-2026-0003-confirmed
     in_reply_to: []
@@ -191,7 +193,7 @@ outbox:
     created_at: "2026-12-02T10:05:15+09:00"
     updated_at: "2026-12-02T10:05:30+09:00"
     sent_at: "2026-12-02T10:05:30+09:00"
-    x_event_id: "1870000000000000035"
+    telegram_message_id: 35
   - id: out-reminder-BK-2026-0003-24h-1
     turn: t-reminder-BK-2026-0003-24h
     in_reply_to: []
@@ -205,7 +207,7 @@ outbox:
     created_at: "2026-12-03T10:59:45+09:00"
     updated_at: "2026-12-03T11:00:00+09:00"
     sent_at: "2026-12-03T11:00:00+09:00"
-    x_event_id: "1870000000000000039"
+    telegram_message_id: 39
   - id: out-reminder-BK-2026-0003-2h-1
     turn: t-reminder-BK-2026-0003-2h
     in_reply_to: []
@@ -219,7 +221,7 @@ outbox:
     created_at: "2026-12-04T08:59:45+09:00"
     updated_at: "2026-12-04T09:00:00+09:00"
     sent_at: "2026-12-04T09:00:00+09:00"
-    x_event_id: "1870000000000000045"
+    telegram_message_id: 45
   - id: out-notice-BK-2026-0003-no_show-1
     turn: t-notice-BK-2026-0003-no_show
     in_reply_to: []
@@ -233,6 +235,6 @@ outbox:
     created_at: "2026-12-04T21:10:15+09:00"
     updated_at: "2026-12-04T21:10:30+09:00"
     sent_at: "2026-12-04T21:10:30+09:00"
-    x_event_id: "1870000000000000049"
+    telegram_message_id: 49
 updated_at: "2026-12-04T21:10:30+09:00"
 fictional_sample: true

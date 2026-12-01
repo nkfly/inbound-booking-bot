@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "x-sync.schema.json",
-  "title": "X polling cursor, lease, send budget, and channel health",
+  "$id": "telegram-sync.schema.json",
+  "title": "Telegram getUpdates cursor, lease, send budget, and channel health",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -12,25 +12,22 @@
     "backoff_step",
     "last_poll_started_at",
     "last_poll_finished_at",
-    "dm_watermark_event_id",
-    "mentions_since_id",
+    "last_update_id",
+    "webhook_cleared_at",
     "lock",
     "sends",
-    "recent_event_ids"
+    "recent_update_ids"
   ],
   "properties": {
     "schema_version": {"type": "integer", "const": 1},
-    "status": {
-      "type": "string",
-      "enum": ["ok", "degraded", "rate_limited", "restricted", "disconnected", "out_of_credits", "paused_by_owner"]
-    },
+    "status": {"type": "string", "enum": ["ok", "degraded", "rate_limited", "unauthorized", "conflict", "paused_by_owner"]},
     "updated_at": {"$ref": "#/$defs/timestamp"},
     "backoff_until": {"$ref": "#/$defs/optional_timestamp"},
     "backoff_step": {"type": "integer", "minimum": 0, "maximum": 10},
     "last_poll_started_at": {"$ref": "#/$defs/optional_timestamp"},
     "last_poll_finished_at": {"$ref": "#/$defs/optional_timestamp"},
-    "dm_watermark_event_id": {"$ref": "#/$defs/optional_x_id"},
-    "mentions_since_id": {"$ref": "#/$defs/optional_x_id"},
+    "last_update_id": {"type": "integer", "minimum": 0},
+    "webhook_cleared_at": {"$ref": "#/$defs/optional_timestamp"},
     "lock": {
       "type": "object",
       "additionalProperties": false,
@@ -44,31 +41,22 @@
     "sends": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["window_started_at", "count_15_min", "day", "count_day"],
+      "required": ["day", "count_day", "last_sent_at"],
       "properties": {
-        "window_started_at": {"$ref": "#/$defs/optional_timestamp"},
-        "count_15_min": {"type": "integer", "minimum": 0},
         "day": {"type": "string", "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$"},
-        "count_day": {"type": "integer", "minimum": 0}
+        "count_day": {"type": "integer", "minimum": 0},
+        "last_sent_at": {"$ref": "#/$defs/optional_timestamp"}
       }
     },
-    "recent_event_ids": {
-      "type": "array",
-      "maxItems": 500,
-      "items": {"type": "string", "pattern": "^[0-9]{1,20}$"}
-    },
+    "recent_update_ids": {"type": "array", "maxItems": 500, "items": {"type": "integer", "minimum": 1}},
     "note": {"type": "string"},
     "fictional_sample": {"type": "boolean"}
   },
   "$defs": {
-    "timestamp": {
-      "type": "string",
-      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$"
-    },
+    "timestamp": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$"},
     "optional_timestamp": {
       "type": "string",
       "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2}))$"
-    },
-    "optional_x_id": {"type": "string", "pattern": "^(|[0-9]{1,20})$"}
+    }
   }
 }

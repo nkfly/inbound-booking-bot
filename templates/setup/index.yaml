@@ -22,22 +22,22 @@ required_keys:
     placeholders: []
   - id: ask_business_identity
     placeholders: []
-  - id: explain_x_permissions
+  - id: explain_telegram
     placeholders: []
-  - id: explain_x_not_needed
+  - id: ask_botfather
     placeholders: []
-  - id: ask_x_connect
+  - id: ask_bot_token_form
     placeholders: []
-  - id: ask_public_replies
+  - id: confirm_bot_verified
+    placeholders: [bot_username]
+  - id: ask_bot_profile
     placeholders: []
-  - id: ask_x_send_mode
+  - id: ask_send_mode
     placeholders: []
-  - id: explain_x_automated_label
-    placeholders: []
-  - id: ask_x_dm_settings
-    placeholders: []
-  - id: ask_x_read_test
-    placeholders: []
+  - id: ask_owner_link
+    placeholders: [owner_link, setup_code]
+  - id: explain_share_link
+    placeholders: [share_link]
   - id: ask_offerings
     placeholders: []
   - id: ask_hours

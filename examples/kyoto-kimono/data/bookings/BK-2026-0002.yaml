@@ -3,9 +3,9 @@ id: BK-2026-0002
 status: cancelled
 created_at: "2026-11-30T15:02:30+09:00"
 updated_at: "2026-12-02T11:40:00+09:00"
-channel: x_dm
-conversation_id: "x:88001003"
-customer_handle: "@sam_demo"
+channel: telegram
+conversation_id: "tg:88001003"
+customer_username: "@sam_demo"
 customer_language: en
 offering_id: kimono-standard
 source_id: shop-booking-page

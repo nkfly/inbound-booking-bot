@@ -140,12 +140,10 @@ required_keys:
     placeholders: [date, open_days]
   - id: customer_cannot_approve
     placeholders: []
-  - id: public_reply
-    placeholders: []
   - id: opt_out_ack
     placeholders: []
   - id: scam_warning
-    placeholders: [handle]
+    placeholders: [bot_handle]
   - id: media_not_supported
     placeholders: []
   - id: link_not_opened
@@ -154,14 +152,28 @@ required_keys:
     placeholders: []
   - id: privacy_note
     placeholders: [privacy_url]
-  - id: x_profile_bio
-    placeholders: [managing_handle]
+  - id: help
+    placeholders: []
+  - id: command_start
+    placeholders: []
+  - id: command_help
+    placeholders: []
+  - id: command_human
+    placeholders: []
+  - id: command_stop
+    placeholders: []
+  - id: telegram_bot_description
+    placeholders: []
+  - id: telegram_bot_about
+    placeholders: []
+  - id: owner_message_label
+    placeholders: []
   - id: owner_handoff
-    placeholders: [conversation_id, handle, language, summary]
+    placeholders: [conversation_id, customer, language, summary]
   - id: owner_flagged_thread
-    placeholders: [conversation_id, handle, reason]
+    placeholders: [conversation_id, customer, reason]
   - id: owner_relay
-    placeholders: [conversation_id, handle, summary]
+    placeholders: [conversation_id, customer, summary]
   - id: owner_approval_request
     placeholders: [booking_id, summary]
   - id: owner_booking_confirmed
@@ -186,13 +198,17 @@ required_keys:
     placeholders: [booking_id, summary]
   - id: owner_draft_waiting
     placeholders: [conversation_id, minutes]
-  - id: owner_x_degraded
-    placeholders: [status, until, detail]
   - id: owner_paused_thread_message
-    placeholders: [conversation_id, handle]
-  - id: owner_unreadable_conversation
-    placeholders: [conversation_id, handle, reason]
-  - id: owner_manual_reply_detected
-    placeholders: [conversation_id]
+    placeholders: [conversation_id, customer]
   - id: owner_opt_out
     placeholders: [conversation_id, booking_ids]
+  - id: owner_draft_ready
+    placeholders: [conversation_id, customer, draft]
+  - id: owner_send_unknown
+    placeholders: [conversation_id]
+  - id: owner_say_sent
+    placeholders: [conversation_id]
+  - id: owner_telegram_degraded
+    placeholders: [status, until, detail]
+  - id: owner_undeliverable
+    placeholders: [conversation_id, customer, reason]

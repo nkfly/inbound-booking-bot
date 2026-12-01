@@ -67,7 +67,7 @@ REQUIRED_FILES = [
     "docs/inventory.md",
     "docs/data-model.md",
     "docs/safety.md",
-    "docs/x-channel.md",
+    "docs/telegram-channel.md",
     "docs/roadmap.md",
     "docs/playbooks/index.md",
     "docs/playbooks/airreserve.md",
@@ -89,6 +89,7 @@ REQUIRED_FILES = [
     "examples/tokyo-salon/README.md",
     "tools/validate.py",
     "tools/yaml_subset.py",
+    "tools/telegram_api.py",
 ]
 
 # Setup entry path: everything an agent reads before the first owner question.
@@ -103,7 +104,7 @@ READ_SETUP_STEPS = {
     "workspace": ["docs/setup.md"],
     "language": ["templates/messages/index.yaml"],
     "business_profile": ["config/templates/business.yaml"],
-    "x_connector": ["docs/x-channel.md"],
+    "telegram_bot": ["docs/telegram-channel.md"],
     "inventory": ["docs/inventory.md", "docs/playbooks/index.md"],
     "faq": ["config/templates/faq.yaml"],
     "handoff": ["config/templates/handoff.yaml"],
@@ -116,7 +117,7 @@ READ_SETUP_STEPS = {
 # Setup used to read all of these before the first question. A lazy step must still load each one.
 SETUP_MUST_LOAD = (
     "docs/setup.md",
-    "docs/x-channel.md",
+    "docs/telegram-channel.md",
     "docs/inventory.md",
     "docs/playbooks/index.md",
     "docs/data-model.md",
@@ -125,7 +126,7 @@ SETUP_MUST_LOAD = (
     "config/templates/business.yaml",
 )
 
-SETUP_ENTRY_MAX_LINES = 300
+SETUP_ENTRY_MAX_LINES = 210
 
 READ_RUNTIME = [
     "AGENT.md",
@@ -134,7 +135,7 @@ READ_RUNTIME = [
     "docs/playbooks/index.md",
     "docs/data-model.md",
     "docs/safety.md",
-    "docs/x-channel.md",
+    "docs/telegram-channel.md",
     "templates/messages/index.yaml",
 ]
 
@@ -176,6 +177,9 @@ OWNER_COMMAND_TOKENS = {
     "arrived": "ARRIVED",
     "no_show": "NO-SHOW",
     "pause": "PAUSE",
+    "send": "SEND",
+    "discard": "DISCARD",
+    "say": "SAY",
 }
 
 LOCALE_RE = re.compile(r"^[a-z]{2}(-[A-Z]{2})?$")
@@ -189,7 +193,23 @@ DATE_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 TIME_RE = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
 CARD_RE = re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)")
 URL_SECRET_RE = re.compile(r"(api_key|access_token|token|password)=", re.I)
-HANDLE_RE = re.compile(r"^@[A-Za-z0-9_]{1,15}$")
+USERNAME_RE = re.compile(r"^@[A-Za-z0-9_]{4,32}$")
+BOT_USERNAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{1,29}[Bb][Oo][Tt]$")
+TOKEN_ENV = "TELEGRAM_BOT_TOKEN"
+# Something shaped like a Telegram bot token: the bot id, a colon, and the secret part.
+TOKEN_RE = re.compile(r"\d{6,}:[A-Za-z0-9_-]{30,}")
+# The old customer channel. Only docs/roadmap.md may still name it, to record why it was dropped.
+_OLD = chr(88)
+OLD_CHANNEL_RES = (
+    re.compile(rf"(?<![A-Za-z0-9_\-]){_OLD}(?![A-Za-z0-9_\-]|\.)"),
+    re.compile(rf"\b{_OLD.lower()}\.com\b", re.I),
+    re.compile(r"\btwe" + r"et", re.I),
+    re.compile(rf"\b{_OLD.lower()}[-_](sync|dm|poll|public|handle|user_id|event_id|connector|profile|plugin)", re.I),
+    re.compile(rf"(?<![A-Za-z0-9_./-]){_OLD.lower()}\.(handle|user_id|connected|poll|limits|quiet_hours|send_mode|read_test|automated_label)\b"),
+    re.compile(rf"(?<![A-Za-z0-9_\-]){_OLD.lower()}:[0-9]"),
+    re.compile(rf"{_OLD} (plugin|account|connector|app|API|Chat)\b"),
+)
+OLD_CHANNEL_ALLOWED = {"docs/roadmap.md"}
 
 SECRET_RES = (
     re.compile(r"sk_live_[A-Za-z0-9]"),
@@ -206,45 +226,51 @@ AUDIT_KEYS = {
     "result",
     "source_id",
     "routine_id",
-    "x_event_id",
+    "update_id",
     "outbound_id",
     "sample",
 }
 
-X_AUDIT_ACTIONS = {
-    "x.polled",
-    "x.lock.skipped",
-    "x.message.received",
-    "x.message.duplicate_ignored",
-    "x.reply.queued",
-    "x.reply.drafted",
-    "x.reply.sent",
-    "x.reply.discarded",
-    "x.reply.expired",
-    "x.reply.failed",
-    "x.reply.unknown",
-    "x.reply.superseded",
-    "x.public_reply.sent",
-    "x.public_reply.skipped",
-    "x.opt_out",
-    "x.opt_in_resumed",
-    "x.owner_manual_reply_detected",
-    "x.rate_limited",
-    "x.backoff.cleared",
-    "x.degraded",
-    "x.restricted",
-    "x.disconnected",
-    "x.out_of_credits",
-    "x.recovered",
-    "x.paused_all",
-    "x.released_all",
-    "x.read_test",
+TELEGRAM_AUDIT_ACTIONS = {
+    "telegram.verified",
+    "telegram.webhook_deleted",
+    "telegram.profile_set",
+    "telegram.owner_linked",
+    "telegram.polled",
+    "telegram.lock.skipped",
+    "telegram.message.received",
+    "telegram.message.duplicate_ignored",
+    "telegram.update.ignored",
+    "telegram.reply.queued",
+    "telegram.reply.drafted",
+    "telegram.reply.sent",
+    "telegram.reply.discarded",
+    "telegram.reply.expired",
+    "telegram.reply.failed",
+    "telegram.reply.unknown",
+    "telegram.reply.superseded",
+    "telegram.owner_message.sent",
+    "telegram.opt_out",
+    "telegram.opt_in_resumed",
+    "telegram.blocked",
+    "telegram.rate_limited",
+    "telegram.backoff.cleared",
+    "telegram.degraded",
+    "telegram.unauthorized",
+    "telegram.conflict",
+    "telegram.recovered",
+    "telegram.paused_all",
+    "telegram.released_all",
 }
 
 OPEN_OUTBOX = {"queued", "sending", "drafted", "unknown"}
 
-POST_WEIGHTED_LIMIT = 280
-BIO_LIMIT = 160
+# Telegram limits for the bot profile and commands (setMyDescription, setMyShortDescription, setMyCommands).
+BOT_DESCRIPTION_LIMIT = 512
+BOT_ABOUT_LIMIT = 120
+COMMAND_DESCRIPTION_RANGE = (3, 256)
+COMMAND_KEYS = ("command_start", "command_help", "command_human", "command_stop")
+PROFILE_KEYS = ("telegram_bot_description", "telegram_bot_about") + COMMAND_KEYS
 CUSTOMER_TEMPLATE_LIMIT = 1000
 URL_RE = re.compile(r"https?://\S+")
 ID_DIGITS_RE = re.compile(r"^[0-9-]+$")
@@ -260,6 +286,18 @@ DOC_ROOT_FILES = {"AGENT.md", "README.md", "README.ja.md", "README.zh-TW.md", "L
 SNAKE_RE = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$")
 BACKTICK_RE = re.compile(r"`([^`\n]+)`")
 DOC_KEY_ALLOWLIST = {"api_key", "access_token", "card_number", "user_id"}
+# Telegram Bot API names the docs may quote in backticks.
+TELEGRAM_API_TERMS = {
+    "allowed_updates",
+    "retry_after",
+    "parse_mode",
+    "message_id",
+    "chat_id",
+    "is_bot",
+    "error_code",
+    "drop_pending_updates",
+    "language_code",
+}
 
 # Conversation states the bot never names to a customer. Every other booking status and
 # conversation state needs a localized status_<value> string in the message catalog.
@@ -419,9 +457,32 @@ def check_framework() -> list[str]:
         except UnicodeError as exc:
             errors.append(f"{path.relative_to(ROOT)}: {exc}")
             continue
-        for pattern in SECRET_RES:
-            if pattern.search(body):
-                errors.append(f"{path.relative_to(ROOT)} matches secret pattern {pattern.pattern}")
+        relative = str(path.relative_to(ROOT))
+        errors.extend(find_secret_text(body, relative))
+        if relative not in OLD_CHANNEL_ALLOWED:
+            errors.extend(find_old_channel(body, relative))
+    return errors
+
+
+def find_secret_text(body: str, label: str) -> list[str]:
+    errors = []
+    for pattern in SECRET_RES:
+        if pattern.search(body):
+            errors.append(f"{label} matches secret pattern {pattern.pattern}")
+    if TOKEN_RE.search(body):
+        errors.append(f"{label} contains something shaped like a Telegram bot token; revoke it in BotFather and keep it only in {TOKEN_ENV}")
+    return errors
+
+
+def find_old_channel(body: str, label: str) -> list[str]:
+    """The customer channel is Telegram; the dropped channel may be named only in docs/roadmap.md."""
+    errors = []
+    for number, line in enumerate(body.splitlines(), start=1):
+        for pattern in OLD_CHANNEL_RES:
+            match = pattern.search(line)
+            if match:
+                errors.append(f"{label}:{number}: leftover reference to the dropped channel ({match.group(0)!r}); the channel is Telegram")
+                break
     return errors
 
 
@@ -723,7 +784,7 @@ def doc_files() -> list[Path]:
 
 
 def known_identifiers() -> set[str]:
-    names: set[str] = set(DOC_KEY_ALLOWLIST)
+    names: set[str] = set(DOC_KEY_ALLOWLIST) | TELEGRAM_API_TERMS
 
     def walk_schema(node: object) -> None:
         if isinstance(node, dict):
@@ -907,7 +968,7 @@ def load_catalog(directory: Path) -> dict:
             errors.extend(check_placeholders(value, placeholders, f"{rel}:{kind}.{key_id}"))
         if kind == "keys":
             errors.extend(check_phrase_lists(document, rel))
-            errors.extend(check_x_text_limits(bucket, rel))
+            errors.extend(check_text_limits(bucket, rel))
         errors.extend(find_forbidden(document, rel))
     if kind == "keys":
         for locale, bucket in bodies.items():
@@ -944,32 +1005,19 @@ def check_phrase_lists(document: dict, path: str) -> list[str]:
     return errors
 
 
-def weighted_length(text: str) -> int:
-    """Approximate X's weighted post length: URLs count 23, most non-Latin characters count 2."""
-    normalized = URL_RE.sub("u" * 23, unicodedata.normalize("NFC", text))
-    total = 0
-    for char in normalized:
-        point = ord(char)
-        light = point <= 0x10FF or 0x2000 <= point <= 0x200D or 0x2010 <= point <= 0x201F or 0x2032 <= point <= 0x2037
-        total += 1 if light else 2
-    return total
-
-
-def check_x_text_limits(bucket: dict, path: str) -> list[str]:
+def check_text_limits(bucket: dict, path: str) -> list[str]:
     errors = []
-    public = bucket.get("public_reply")
-    if isinstance(public, str):
-        if weighted_length(public.strip()) > POST_WEIGHTED_LIMIT:
-            errors.append(f"{path}: keys.public_reply is longer than {POST_WEIGHTED_LIMIT} weighted characters")
-        if "://" in public or "@" in public:
-            errors.append(f"{path}: keys.public_reply must not contain links or @mentions")
-    bio = bucket.get("x_profile_bio")
-    if isinstance(bio, str):
-        filled = bio.strip().replace("{managing_handle}", "@" + "x" * 15)
-        if len(filled) > BIO_LIMIT:
-            errors.append(f"{path}: keys.x_profile_bio is longer than {BIO_LIMIT} characters with a 15-character handle")
+    for key, limit in (("telegram_bot_description", BOT_DESCRIPTION_LIMIT), ("telegram_bot_about", BOT_ABOUT_LIMIT)):
+        value = bucket.get(key)
+        if isinstance(value, str) and len(value.strip()) > limit:
+            errors.append(f"{path}: keys.{key} is longer than Telegram's {limit} characters")
+    low, high = COMMAND_DESCRIPTION_RANGE
+    for key in COMMAND_KEYS:
+        value = bucket.get(key)
+        if isinstance(value, str) and not (low <= len(value.strip()) <= high) or isinstance(value, str) and "\n" in value.strip():
+            errors.append(f"{path}: keys.{key} must be one line of {low} to {high} characters")
     for key, value in bucket.items():
-        if key.startswith("owner_") or key == "x_profile_bio" or not isinstance(value, str):
+        if key.startswith("owner_") or key in PROFILE_KEYS or not isinstance(value, str):
             continue
         if len(value) > CUSTOMER_TEMPLATE_LIMIT:
             errors.append(f"{path}: keys.{key} is longer than {CUSTOMER_TEMPLATE_LIMIT} characters")
@@ -995,7 +1043,7 @@ def find_forbidden(value: object, path: str, id_field: bool = False) -> list[str
 
 
 def is_id_key(key: str) -> bool:
-    # X user, event, and DM conversation ids are 19-digit snowflakes that look like card numbers.
+    # Telegram user, chat, and bot ids are long digit strings that can look like card numbers.
     return key == "id" or key.endswith("_id") or key.endswith("_ids")
 
 
@@ -1044,6 +1092,13 @@ def validate_workspace(path: Path) -> list[str]:
     errors.extend(prefix(f"{display} catalogs", catalog["errors"]))
     errors.extend(apply_message_overrides(display, workspace, catalog))
     errors.extend(cross_check_config(display, business, inventory, faq, handoff, catalog))
+    for file_path in sorted(workspace.rglob("*")):
+        if file_path.is_file() and file_path.suffix.lower() in {".md", ".yaml", ".yml", ".json", ".jsonl", ".txt"}:
+            try:
+                body = file_path.read_text(encoding="utf-8")
+            except (OSError, UnicodeError):
+                continue
+            errors.extend(find_secret_text(body, f"{display}/{file_path.relative_to(workspace)}"))
     data_dir = workspace / str(business.get("data_dir", "data"))
     errors.extend(validate_data(display, workspace, data_dir, business, inventory, catalog))
     return errors
@@ -1080,7 +1135,7 @@ def apply_message_overrides(display: str, workspace: Path, catalog: dict) -> lis
         if set(bucket) != expected:
             errors.append(f"{rel}: override keys must match the catalog exactly")
         else:
-            errors.extend(check_x_text_limits(bucket, rel))
+            errors.extend(check_text_limits(bucket, rel))
             catalog.setdefault("bodies", {})[locale] = bucket
             for key_id, names in placeholders.items():
                 value = bucket.get(key_id)
@@ -1109,10 +1164,6 @@ def cross_check_config(display, business, inventory, faq, handoff, catalog) -> l
     zones = available_timezones()
     if isinstance(zone, str) and zones and zone not in zones:
         errors.append(f"{display}: unknown timezone {zone}")
-    x_block = business.get("x") if isinstance(business.get("x"), dict) else {}
-    profile = business.get("business") if isinstance(business.get("business"), dict) else {}
-    if "x_handle" in profile and profile.get("x_handle") != x_block.get("handle"):
-        errors.append(f"{display}: business.x_handle must equal x.handle")
     if fixture == "owner":
         for name, document in (
             ("business.yaml", business),
@@ -1126,8 +1177,8 @@ def cross_check_config(display, business, inventory, faq, handoff, catalog) -> l
     if mode == "live":
         if fixture != "owner":
             errors.append(f"{display}: mode live is only for fixture owner")
-        if business.get("x", {}).get("connected") is not True:
-            errors.append(f"{display}: mode live requires x.connected true")
+        if telegram_block(business).get("connected") is not True:
+            errors.append(f"{display}: mode live requires telegram.connected true")
         go_live = business.get("go_live") if isinstance(business.get("go_live"), dict) else {}
         safety = business.get("safety_ack") if isinstance(business.get("safety_ack"), dict) else {}
         if go_live.get("approved") is not True:
@@ -1156,10 +1207,7 @@ def cross_check_config(display, business, inventory, faq, handoff, catalog) -> l
     if fixture != "template" and todos:
         for item in todos:
             errors.append(f"{item}: replace TODO before using this workspace")
-    handle = (business.get("x") or {}).get("handle") if isinstance(business.get("x"), dict) else None
-    if isinstance(handle, str) and HANDLE_RE.fullmatch(handle) is None:
-        errors.append(f"{display}: x.handle must look like @name (15 characters max)")
-    errors.extend(check_x_settings(display, business, handoff))
+    errors.extend(check_telegram_settings(display, business, handoff))
     errors.extend(check_hours(display, "inventory", (inventory.get("hours") or {}), business.get("timezone")))
     errors.extend(check_hours(display, "handoff", (handoff.get("hours") or {}), business.get("timezone")))
     if (inventory.get("hours") or {}).get("timezone") != business.get("timezone"):
@@ -1177,65 +1225,68 @@ def cross_check_config(display, business, inventory, faq, handoff, catalog) -> l
     return errors
 
 
-def check_x_settings(display: str, business: dict, handoff: dict) -> list[str]:
-    x = business.get("x") if isinstance(business.get("x"), dict) else {}
+def telegram_block(business: dict) -> dict:
+    block = business.get("telegram")
+    return block if isinstance(block, dict) else {}
+
+
+def check_telegram_settings(display: str, business: dict, handoff: dict) -> list[str]:
+    tg = telegram_block(business)
     errors = []
-    label = x.get("automated_label") if isinstance(x.get("automated_label"), dict) else None
-    if label is not None and label.get("status") == "set":
-        managing = label.get("managing_handle")
-        if not isinstance(managing, str) or HANDLE_RE.fullmatch(managing) is None:
-            errors.append(f"{display}: x.automated_label.managing_handle must be the managing @handle once the label is set")
-        elif managing.lower() == str(x.get("handle", "")).lower():
-            errors.append(f"{display}: x.automated_label.managing_handle must be a human account, not the shop account")
-    read_test = x.get("read_test") if isinstance(x.get("read_test"), dict) else None
-    if read_test is not None and read_test.get("status") in {"passed", "failed"} and not read_test.get("at"):
-        errors.append(f"{display}: x.read_test.at is required once the test has run")
-    poll = x.get("poll") if isinstance(x.get("poll"), dict) else None
+    if tg.get("token_env") != TOKEN_ENV:
+        errors.append(f"{display}: telegram.token_env must be {TOKEN_ENV}; the token itself never goes in a file")
+    username = tg.get("bot_username")
+    if isinstance(username, str) and BOT_USERNAME_RE.fullmatch(username) is None:
+        errors.append(f"{display}: telegram.bot_username must be the bot's username without @, ending in bot")
+    if tg.get("connected") is True:
+        for field in ("bot_username", "bot_id", "verified_at"):
+            if not tg.get(field):
+                errors.append(f"{display}: telegram.connected true requires telegram.{field} from getMe")
+    owner_id = tg.get("owner_user_id")
+    link = tg.get("owner_link") if isinstance(tg.get("owner_link"), dict) else None
+    if link is not None:
+        if link.get("status") in {"linked", "failed"} and not link.get("at"):
+            errors.append(f"{display}: telegram.owner_link.at is required once the link has run")
+        if link.get("status") == "linked" and not owner_id:
+            errors.append(f"{display}: telegram.owner_link linked requires telegram.owner_user_id")
+        if link.get("status") != "linked" and owner_id:
+            errors.append(f"{display}: telegram.owner_user_id is set only by a linked owner link")
+    if owner_id and owner_id == tg.get("bot_id"):
+        errors.append(f"{display}: telegram.owner_user_id must be the owner's own account, not the bot")
+    poll = tg.get("poll") if isinstance(tg.get("poll"), dict) else None
     if poll is not None:
         interval = poll.get("interval_minutes")
         quiet_interval = poll.get("quiet_interval_minutes")
         if isinstance(interval, int) and isinstance(quiet_interval, int) and quiet_interval < interval:
-            errors.append(f"{display}: x.poll.quiet_interval_minutes must be at least interval_minutes")
+            errors.append(f"{display}: telegram.poll.quiet_interval_minutes must be at least interval_minutes")
     quiet = quiet_window(business)
     if quiet is not None:
         if quiet[0] == quiet[1]:
-            errors.append(f"{display}: x.quiet_hours start and end must differ")
+            errors.append(f"{display}: telegram.quiet_hours start and end must differ")
         sweep = (business.get("reminders") or {}).get("no_show_sweep_local_time")
         if isinstance(sweep, str) and TIME_RE.fullmatch(sweep) and in_quiet(minutes(sweep), quiet):
-            errors.append(f"{display}: no_show_sweep_local_time {sweep} falls inside x.quiet_hours")
-    domains = x.get("allowed_link_domains")
-    policy = x.get("privacy_policy_url")
+            errors.append(f"{display}: no_show_sweep_local_time {sweep} falls inside telegram.quiet_hours")
+    domains = tg.get("allowed_link_domains")
+    policy = tg.get("privacy_policy_url")
     if isinstance(domains, list) and domains and isinstance(policy, str) and policy:
         host = policy.split("://", 1)[-1].split("/", 1)[0].lower()
         if host not in domains:
-            errors.append(f"{display}: x.privacy_policy_url host {host} is not in x.allowed_link_domains")
-    if x.get("accept_public_replies") is True and (business.get("safety") or {}).get("move_personal_details_to_dm") is not True:
-        errors.append(f"{display}: public replies require safety.move_personal_details_to_dm true")
+            errors.append(f"{display}: telegram.privacy_policy_url host {host} is not in telegram.allowed_link_domains")
     if business.get("mode") == "live":
-        for field in ("user_id", "automated_label", "dm_requests_from_everyone", "read_test", "poll", "quiet_hours", "limits"):
-            if field not in x:
-                errors.append(f"{display}: mode live requires x.{field}")
-        if read_test is not None and read_test.get("status") != "passed":
-            errors.append(f"{display}: mode live requires x.read_test.status passed")
-        if x.get("send_mode") == "auto_send" and (label is None or label.get("status") != "set"):
-            errors.append(f"{display}: auto_send cannot go live until the Automated label is set")
+        for field in ("bot_username", "bot_id", "owner_user_id", "owner_link", "poll", "quiet_hours", "limits"):
+            if not tg.get(field):
+                errors.append(f"{display}: mode live requires telegram.{field}")
+        if link is not None and link.get("status") != "linked":
+            errors.append(f"{display}: mode live requires telegram.owner_link.status linked")
     channels = handoff.get("channels") if isinstance(handoff.get("channels"), list) else []
     for index, channel in enumerate(channels):
-        if not isinstance(channel, dict):
-            continue
-        path = f"{display}/handoff.yaml channels[{index}]"
-        if "x_user_id" in channel and channel.get("type") != "x_dm":
-            errors.append(f"{path}: x_user_id is only for x_dm channels")
-        if channel.get("type") == "x_dm":
-            if str(channel.get("target", "")).lower() == str(x.get("handle", "")).lower():
-                errors.append(f"{path}: the owner's x_dm channel must not be the shop account")
-            if x.get("user_id") and channel.get("x_user_id") == x.get("user_id"):
-                errors.append(f"{path}: x_user_id must be the owner's personal account, not the shop account")
+        if isinstance(channel, dict) and channel.get("type") == "telegram_owner" and not owner_id:
+            errors.append(f"{display}/handoff.yaml channels[{index}]: a telegram_owner channel needs telegram.owner_user_id from the owner link")
     return errors
 
 
 def quiet_window(business: dict) -> tuple[int, int] | None:
-    quiet = (business.get("x") or {}).get("quiet_hours") if isinstance(business.get("x"), dict) else None
+    quiet = telegram_block(business).get("quiet_hours")
     if not isinstance(quiet, dict) or quiet.get("enabled") is not True:
         return None
     start, end = quiet.get("start"), quiet.get("end")
@@ -1364,7 +1415,7 @@ def valid_date(value: str) -> bool:
 
 
 def units_needed(offering: object, party_size: object) -> int:
-    """Units one booking occupies: one for the whole party, or party_size x units_per_guest."""
+    """Units one booking occupies: one for the whole party, or party_size × units_per_guest."""
     if not isinstance(offering, dict):
         return 1
     per_guest = offering.get("units_per_guest")
@@ -1442,7 +1493,7 @@ def check_offerings(display: str, inventory: dict, customers: list, locales: set
         per_guest = offering.get("units_per_guest")
         if isinstance(per_guest, int) and isinstance(high, int) and isinstance(units, int) and high * per_guest > units:
             errors.append(
-                f"{path}: party_size_max {high} x units_per_guest {per_guest} needs more than units_available {units}; "
+                f"{path}: party_size_max {high} × units_per_guest {per_guest} needs more than units_available {units}; "
                 "lower party_size_max so the largest party can be booked"
             )
         options = offering.get("resource_options")
@@ -1621,8 +1672,6 @@ def check_handoff(display: str, handoff: dict, needed_locales: list, catalog: se
             target = channel.get("target")
             kind = channel.get("type")
             path = f"{display}/handoff.yaml channels[{index}]"
-            if kind == "x_dm" and (not isinstance(target, str) or HANDLE_RE.fullmatch(target) is None):
-                errors.append(f"{path}: x_dm target must be an @handle")
             if kind == "email" and (not isinstance(target, str) or re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", target) is None):
                 errors.append(f"{path}: email target is not an email address")
             if kind == "phone" and (not isinstance(target, str) or re.fullmatch(r"\+[0-9][0-9 .()-]{6,20}", target) is None):
@@ -1640,12 +1689,12 @@ def validate_data(display, workspace, data_dir, business, inventory, catalog) ->
     bookings = load_named_yaml(data_dir / "bookings", display, errors)
     conversations = load_named_yaml(data_dir / "conversations", display, errors)
     checks = load_named_yaml(data_dir / "checks", display, errors)
-    if fixture == "template" and (bookings or conversations or checks or (data_dir / "x-sync.yaml").is_file()):
+    if fixture == "template" and (bookings or conversations or checks or (data_dir / "telegram-sync.yaml").is_file()):
         errors.append(f"{display}: the blank template must not contain sample bookings or conversations")
     if fixture == "example":
         if not bookings or not conversations or not checks:
             errors.append(f"{display}: example must include a sample booking, conversation, and availability check")
-        for folder in ("routines.yaml", "audit.jsonl", "setup-status.yaml", "x-sync.yaml"):
+        for folder in ("routines.yaml", "audit.jsonl", "setup-status.yaml", "telegram-sync.yaml"):
             if not (data_dir / folder).is_file():
                 errors.append(f"{display}: example missing data/{folder}")
     booking_schema = load_schema("booking.schema.json")
@@ -1680,27 +1729,27 @@ def validate_data(display, workspace, data_dir, business, inventory, catalog) ->
             errors.extend(validate_instance(routines, load_schema("routines.schema.json"), rel))
             errors.extend(find_forbidden(routines, rel))
             errors.extend(check_routines(rel, routines, bookings, business, fixture))
-    sync_path = data_dir / "x-sync.yaml"
+    sync_path = data_dir / "telegram-sync.yaml"
     if sync_path.is_file():
         try:
             sync = load_yaml(str(sync_path))
         except YamlError as exc:
             errors.append(str(exc))
         else:
-            rel = f"{display}/data/x-sync.yaml"
-            errors.extend(validate_instance(sync, load_schema("x-sync.schema.json"), rel))
+            rel = f"{display}/data/telegram-sync.yaml"
+            errors.extend(validate_instance(sync, load_schema("telegram-sync.schema.json"), rel))
             errors.extend(find_forbidden(sync, rel))
-            errors.extend(check_x_sync(rel, sync, business, conversations, fixture))
+            errors.extend(check_telegram_sync(rel, sync, business, conversations, fixture))
     if business.get("mode") == "live":
         if not sync_path.is_file():
-            errors.append(f"{display}: mode live requires data/x-sync.yaml")
+            errors.append(f"{display}: mode live requires data/telegram-sync.yaml")
         polls = [
             item
             for item in ((routines or {}).get("items") or [] if isinstance(routines, dict) else [])
-            if isinstance(item, dict) and item.get("kind") == "x_poll" and item.get("status") == "scheduled"
+            if isinstance(item, dict) and item.get("kind") == "telegram_poll" and item.get("status") == "scheduled"
         ]
         if not any(str(item.get("grok_routine_ref") or "").strip() for item in polls):
-            errors.append(f"{display}: mode live requires a scheduled x_poll routine with a grok_routine_ref")
+            errors.append(f"{display}: mode live requires a scheduled telegram_poll routine with a grok_routine_ref")
     routine_ids = set()
     if isinstance(routines, dict) and isinstance(routines.get("items"), list):
         routine_ids = {item.get("id") for item in routines["items"] if isinstance(item, dict)}
@@ -1849,11 +1898,19 @@ def check_conversation(rel, path, conversation, business, bookings, catalog) -> 
         return []
     errors = []
     customer = conversation.get("customer") if isinstance(conversation.get("customer"), dict) else {}
-    user_id = customer.get("x_user_id")
-    if path.stem != f"x_{user_id}":
-        errors.append(f"{rel}: filename must be x_<x_user_id>.yaml")
-    if conversation.get("conversation_id") != f"x:{user_id}":
-        errors.append(f"{rel}: conversation_id must be x:<x_user_id>")
+    chat_id = conversation.get("telegram_chat_id")
+    user_id = customer.get("telegram_user_id")
+    if path.stem != f"tg_{chat_id}":
+        errors.append(f"{rel}: filename must be tg_<telegram_chat_id>.yaml")
+    if conversation.get("conversation_id") != f"tg:{chat_id}":
+        errors.append(f"{rel}: conversation_id must be tg:<telegram_chat_id>")
+    if user_id != chat_id:
+        errors.append(f"{rel}: only private chats are handled, so telegram_chat_id must equal customer.telegram_user_id")
+    owner_id = telegram_block(business).get("owner_user_id")
+    if owner_id and user_id == owner_id:
+        errors.append(f"{rel}: the owner's Telegram account is never a customer conversation")
+    if user_id and user_id == telegram_block(business).get("bot_id"):
+        errors.append(f"{rel}: the bot itself is never a customer")
     languages = (business.get("languages") or {}).get("customers") or []
     preferred = conversation.get("preferred_language")
     if preferred not in languages and preferred not in ("", None):
@@ -1878,7 +1935,7 @@ def check_conversation(rel, path, conversation, business, bookings, catalog) -> 
     seen = set()
     event_ids = set()
     previous = None
-    dm_assistant_seen = False
+    assistant_seen = False
     history_outbound: dict[str, int] = {}
     assistant_without_outbound = []
     for index, item in enumerate(history):
@@ -1893,28 +1950,27 @@ def check_conversation(rel, path, conversation, business, bookings, catalog) -> 
             if previous is not None and current < previous:
                 errors.append(f"{rel}: history is out of time order at {item.get('id')}")
             previous = current
-        event_id = item.get("x_event_id")
-        if event_id is not None:
-            if event_id in event_ids:
-                errors.append(f"{rel}: x_event_id {event_id} is stored twice; an X message is handled once")
-            event_ids.add(event_id)
+        update_id = item.get("update_id")
+        if update_id is not None:
+            if item.get("role") != "customer":
+                errors.append(f"{rel}: only customer messages carry an update_id ({item.get('id')})")
+            if update_id in event_ids:
+                errors.append(f"{rel}: update_id {update_id} is stored twice; a Telegram update is handled once")
+            event_ids.add(update_id)
         outbound = item.get("outbound_id")
         if outbound is not None:
             history_outbound[outbound] = history_outbound.get(outbound, 0) + 1
-            if item.get("role") != "assistant":
-                errors.append(f"{rel}: only assistant messages carry an outbound_id ({item.get('id')})")
-        channel = item.get("channel") or conversation.get("channel")
+            if item.get("role") not in ("assistant", "owner"):
+                errors.append(f"{rel}: only assistant and owner messages carry an outbound_id ({item.get('id')})")
         if item.get("role") == "assistant":
             errors.extend(check_customer_text(rel, item.get("id"), item.get("text"), conversation, business, catalog))
             if outbound is None:
                 assistant_without_outbound.append(item.get("id"))
-            if channel == "x_public":
-                errors.extend(check_public_reply(rel, item, catalog))
-            elif not dm_assistant_seen:
-                dm_assistant_seen = True
+            if not assistant_seen:
+                assistant_seen = True
                 errors.extend(check_first_disclosure(rel, item.get("text"), conversation, business, catalog))
-    if conversation.get("disclosure_sent") is True and not dm_assistant_seen:
-        errors.append(f"{rel}: disclosure_sent true requires an assistant direct message in history")
+    if conversation.get("disclosure_sent") is True and not assistant_seen:
+        errors.append(f"{rel}: disclosure_sent true requires an assistant message in history")
     last_inbound = conversation.get("last_inbound_message_id")
     inbound_ids = [item.get("id") for item in history if isinstance(item, dict) and item.get("role") == "customer"]
     if last_inbound not in inbound_ids:
@@ -1925,10 +1981,10 @@ def check_conversation(rel, path, conversation, business, bookings, catalog) -> 
         if active not in known:
             errors.append(f"{rel}: active_booking_id does not match a booking file")
     for item in conversation.get("outbox") or []:
-        if isinstance(item, dict) and isinstance(item.get("text"), str):
+        if isinstance(item, dict) and isinstance(item.get("text"), str) and item.get("kind") != "owner_message":
             errors.extend(check_customer_text(rel, item.get("id"), item["text"], conversation, business, catalog))
     errors.extend(check_outbox(rel, conversation, set(inbound_ids), history_outbound, assistant_without_outbound))
-    errors.extend(check_x_conversation_flags(rel, conversation, business, bookings))
+    errors.extend(check_conversation_flags(rel, conversation, business, bookings))
     if business.get("fixture") == "example" and conversation.get("fictional_sample") is not True:
         errors.append(f"{rel}: example conversation must set fictional_sample true")
     return errors
@@ -1951,20 +2007,6 @@ def check_customer_text(rel: str, item_id: object, text: object, conversation: d
                 if stripped.startswith(label):
                     errors.append(f"{rel}: message {item_id} uses the English label {label!r} in a {locale} reply; use summary_ lines from {locale}")
     return errors
-
-
-def check_public_reply(rel: str, item: dict, catalog: dict) -> list[str]:
-    text = item.get("text")
-    if not isinstance(text, str):
-        return []
-    allowed = {
-        bucket.get("public_reply", "").strip()
-        for bucket in (catalog.get("bodies") or {}).values()
-        if isinstance(bucket, dict) and isinstance(bucket.get("public_reply"), str)
-    }
-    if text.strip() not in allowed:
-        return [f"{rel}: public assistant message {item.get('id')} must be exactly a catalog public_reply"]
-    return []
 
 
 def check_outbox(rel, conversation, customer_ids, history_outbound, assistant_without_outbound) -> list[str]:
@@ -1993,7 +2035,7 @@ def check_outbox(rel, conversation, customer_ids, history_outbound, assistant_wi
         if isinstance(item.get("part"), int) and isinstance(item.get("parts"), int) and item["part"] > item["parts"]:
             errors.append(f"{rel}: outbox {outbound} part is larger than parts")
         replies_to = item.get("in_reply_to") if isinstance(item.get("in_reply_to"), list) else []
-        if item.get("kind") in {"reply", "public_reply"} and not replies_to:
+        if item.get("kind") == "reply" and not replies_to:
             errors.append(f"{rel}: outbox {outbound} must say which customer messages it answers")
         for message_id in replies_to:
             if message_id not in customer_ids:
@@ -2022,7 +2064,7 @@ def check_outbox(rel, conversation, customer_ids, history_outbound, assistant_wi
     return errors
 
 
-def check_x_conversation_flags(rel, conversation, business, bookings) -> list[str]:
+def check_conversation_flags(rel, conversation, business, bookings) -> list[str]:
     errors = []
     opt_out = conversation.get("opt_out") if isinstance(conversation.get("opt_out"), dict) else {}
     opted_out = opt_out.get("opted_out") is True
@@ -2031,13 +2073,11 @@ def check_x_conversation_flags(rel, conversation, business, bookings) -> list[st
     moderation = conversation.get("moderation") if isinstance(conversation.get("moderation"), dict) else {}
     if moderation.get("status") in {"abusive", "automated_sender", "spam_suspected"} and conversation.get("ai_paused") is not True:
         errors.append(f"{rel}: moderation {moderation.get('status')} requires the thread to be paused")
-    shop_id = (business.get("x") or {}).get("user_id") if isinstance(business.get("x"), dict) else None
-    customer_id = (conversation.get("customer") or {}).get("x_user_id")
-    dm_id = conversation.get("x_dm_conversation_id")
-    if dm_id and isinstance(shop_id, str) and isinstance(customer_id, str) and shop_id.isdigit() and customer_id.isdigit():
-        expected = "-".join(sorted((shop_id, customer_id), key=int))
-        if dm_id != expected:
-            errors.append(f"{rel}: x_dm_conversation_id must be {expected} (smaller id first)")
+    delivery = conversation.get("delivery") if isinstance(conversation.get("delivery"), dict) else {}
+    if delivery.get("status") in {"blocked", "undeliverable"}:
+        for item in conversation.get("outbox") or []:
+            if isinstance(item, dict) and item.get("status") in OPEN_OUTBOX:
+                errors.append(f"{rel}: outbox {item.get('id')} is still open although the customer is {delivery.get('status')}")
     conversation_id = conversation.get("conversation_id")
     for booking in bookings.values():
         if not isinstance(booking, dict) or booking.get("conversation_id") != conversation_id:
@@ -2141,11 +2181,11 @@ def check_routines(rel, routines, bookings, business, fixture) -> list[str]:
         if isinstance(run_at, str) and CIVIL_RE.fullmatch(run_at) and not valid_civil(run_at):
             errors.append(f"{rel}: routine {item.get('id')} run_at_local is not a real local time")
         kind = item.get("kind")
-        if kind == "x_poll":
+        if kind == "telegram_poll":
             errors.extend(check_poll_routine(rel, item, business))
             continue
         if item.get("repeat") == "interval" or "every_minutes" in item:
-            errors.append(f"{rel}: routine {item.get('id')} uses an interval, which is only for x_poll")
+            errors.append(f"{rel}: routine {item.get('id')} uses an interval, which is only for telegram_poll")
         if kind == "no_show_sweep":
             if item.get("repeat") != "daily":
                 errors.append(f"{rel}: no-show sweep must repeat daily")
@@ -2188,18 +2228,18 @@ def check_poll_routine(rel: str, item: dict, business: dict) -> list[str]:
     errors = []
     name = item.get("id")
     if item.get("repeat") != "interval":
-        errors.append(f"{rel}: x_poll routine {name} must repeat on an interval")
+        errors.append(f"{rel}: telegram_poll routine {name} must repeat on an interval")
     if "booking_id" in item or "offset_before" in item:
-        errors.append(f"{rel}: x_poll routine {name} must not point at a booking")
+        errors.append(f"{rel}: telegram_poll routine {name} must not point at a booking")
     every = item.get("every_minutes")
     if not isinstance(every, int):
-        errors.append(f"{rel}: x_poll routine {name} needs every_minutes")
+        errors.append(f"{rel}: telegram_poll routine {name} needs every_minutes")
         return errors
-    poll = (business.get("x") or {}).get("poll") if isinstance(business.get("x"), dict) else None
+    poll = telegram_block(business).get("poll")
     if isinstance(poll, dict):
         allowed = {poll.get("interval_minutes"), poll.get("quiet_interval_minutes")}
         if every not in allowed:
-            errors.append(f"{rel}: x_poll routine {name} every_minutes must equal x.poll.interval_minutes or quiet_interval_minutes")
+            errors.append(f"{rel}: telegram_poll routine {name} every_minutes must equal telegram.poll.interval_minutes or quiet_interval_minutes")
     return errors
 
 
@@ -2213,7 +2253,7 @@ def check_reminder_time(rel: str, item: dict, expected_run: str, business: dict)
         if run_at != expected_run:
             return [f"{rel}: routine {name} must run at {expected_run} for offset {item.get('offset_before')}"]
         if expected_quiet and item.get("status") == "scheduled":
-            return [f"{rel}: routine {name} at {expected_run} falls inside x.quiet_hours; move it earlier and set shifted_for_quiet_hours"]
+            return [f"{rel}: routine {name} at {expected_run} falls inside telegram.quiet_hours; move it earlier and set shifted_for_quiet_hours"]
         return []
     if not expected_quiet:
         return [f"{rel}: routine {name} is marked shifted_for_quiet_hours but {expected_run} is not in quiet hours"]
@@ -2223,16 +2263,16 @@ def check_reminder_time(rel: str, item: dict, expected_run: str, business: dict)
     if not (expected - timedelta(hours=12) <= actual < expected):
         return [f"{rel}: routine {name} shifted for quiet hours must run within 12 hours before {expected_run}"]
     if in_quiet(actual.hour * 60 + actual.minute, quiet):
-        return [f"{rel}: routine {name} was shifted but still runs inside x.quiet_hours"]
+        return [f"{rel}: routine {name} was shifted but still runs inside telegram.quiet_hours"]
     return []
 
 
-def check_x_sync(rel: str, sync: object, business: dict, conversations: dict, fixture: object) -> list[str]:
+def check_telegram_sync(rel: str, sync: object, business: dict, conversations: dict, fixture: object) -> list[str]:
     if not isinstance(sync, dict):
         return []
     errors = []
     if sync.get("status") == "rate_limited" and not sync.get("backoff_until"):
-        errors.append(f"{rel}: status rate_limited needs backoff_until")
+        errors.append(f"{rel}: status rate_limited needs backoff_until from retry_after")
     lock = sync.get("lock") if isinstance(sync.get("lock"), dict) else {}
     if bool(lock.get("holder")) != bool(lock.get("expires_at")):
         errors.append(f"{rel}: a lease needs both a holder and expires_at, or neither")
@@ -2240,26 +2280,28 @@ def check_x_sync(rel: str, sync: object, business: dict, conversations: dict, fi
     if acquired and expires and valid_timestamp(acquired) and valid_timestamp(expires):
         if datetime.fromisoformat(expires) <= datetime.fromisoformat(acquired):
             errors.append(f"{rel}: lock.expires_at must be after acquired_at")
-    recent = sync.get("recent_event_ids") if isinstance(sync.get("recent_event_ids"), list) else []
+    recent = sync.get("recent_update_ids") if isinstance(sync.get("recent_update_ids"), list) else []
     if len(recent) != len(set(recent)):
-        errors.append(f"{rel}: recent_event_ids has duplicates")
-    limits = (business.get("x") or {}).get("limits") if isinstance(business.get("x"), dict) else None
+        errors.append(f"{rel}: recent_update_ids has duplicates")
+    last = sync.get("last_update_id")
+    if isinstance(last, int):
+        if any(isinstance(item, int) and item > last for item in recent):
+            errors.append(f"{rel}: recent_update_ids holds an id above last_update_id; last_update_id moves only after an update is handled")
+        if last > 0:
+            known = set(recent)
+            for conversation in conversations.values():
+                for item in conversation.get("history") or []:
+                    if isinstance(item, dict) and isinstance(item.get("update_id"), int):
+                        known.add(item["update_id"])
+            if last not in known:
+                errors.append(f"{rel}: last_update_id must be an update that was recorded or ignored")
+    limits = telegram_block(business).get("limits")
     sends = sync.get("sends") if isinstance(sync.get("sends"), dict) else {}
-    if isinstance(limits, dict):
-        for count, limit in (("count_15_min", "max_dm_sends_per_15_min"), ("count_day", "max_dm_sends_per_day")):
-            if isinstance(sends.get(count), int) and isinstance(limits.get(limit), int) and sends[count] > limits[limit]:
-                errors.append(f"{rel}: sends.{count} is over x.limits.{limit}")
-    watermark = sync.get("dm_watermark_event_id")
-    if watermark:
-        known = set(recent)
-        for conversation in conversations.values():
-            for item in (conversation.get("history") or []) + (conversation.get("outbox") or []):
-                if isinstance(item, dict) and item.get("x_event_id"):
-                    known.add(item["x_event_id"])
-        if watermark not in known:
-            errors.append(f"{rel}: dm_watermark_event_id must be an event that was recorded")
+    if isinstance(limits, dict) and isinstance(sends.get("count_day"), int) and isinstance(limits.get("max_sends_per_day"), int):
+        if sends["count_day"] > limits["max_sends_per_day"]:
+            errors.append(f"{rel}: sends.count_day is over telegram.limits.max_sends_per_day")
     if fixture == "example" and sync.get("fictional_sample") is not True:
-        errors.append(f"{rel}: example x-sync must set fictional_sample true")
+        errors.append(f"{rel}: example telegram-sync must set fictional_sample true")
     return errors
 
 
@@ -2288,14 +2330,13 @@ def check_setup_status(rel: str, status: object, business: dict) -> list[str]:
     errors = []
     gates = status.get("gates") if isinstance(status.get("gates"), dict) else {}
     if business.get("mode") == "live":
-        for gate in ("safety_ack", "validator", "go_live", "x_connector"):
+        for gate in ("safety_ack", "validator", "go_live", "telegram_bot"):
             if gates.get(gate) != "done":
                 errors.append(f"{rel}: live workspace needs {gate} done")
-    connected = (business.get("x") or {}).get("connected")
-    if connected is True and gates.get("x_connector") != "done":
-        errors.append(f"{rel}: x.connected true requires the x_connector gate done")
-    if connected is False and gates.get("x_connector") == "done":
-        errors.append(f"{rel}: x_connector cannot be done while x.connected is false")
+    tg = telegram_block(business)
+    linked = (tg.get("owner_link") or {}).get("status") == "linked" if isinstance(tg.get("owner_link"), dict) else False
+    if gates.get("telegram_bot") == "done" and not (tg.get("connected") is True and linked):
+        errors.append(f"{rel}: telegram_bot cannot be done until getMe passed (telegram.connected) and the owner link is linked")
     recorded = (business.get("safety_ack") or {}).get("recorded")
     if recorded is True and gates.get("safety_ack") != "done":
         errors.append(f"{rel}: safety acknowledgement is recorded but the gate is not done")
@@ -2340,10 +2381,10 @@ def check_audit(rel: str, path: Path, bookings: dict, conversations: dict, fixtu
             errors.append(f"{rel}:{number}: bad actor")
         if not isinstance(item.get("action"), str) or re.fullmatch(r"[a-z0-9_.]+", item["action"]) is None:
             errors.append(f"{rel}:{number}: bad action")
-        elif item["action"].startswith("x.") and item["action"] not in X_AUDIT_ACTIONS:
-            errors.append(f"{rel}:{number}: unknown X action {item['action']} (see docs/x-channel.md Audit)")
-        if "x_event_id" in item and (not isinstance(item["x_event_id"], str) or not item["x_event_id"].isdigit()):
-            errors.append(f"{rel}:{number}: x_event_id must be a string of digits")
+        elif item["action"].startswith("telegram.") and item["action"] not in TELEGRAM_AUDIT_ACTIONS:
+            errors.append(f"{rel}:{number}: unknown Telegram action {item['action']} (see docs/telegram-channel.md Audit)")
+        if "update_id" in item and (not isinstance(item["update_id"], int) or isinstance(item["update_id"], bool) or item["update_id"] < 1):
+            errors.append(f"{rel}:{number}: update_id must be a positive integer")
         if "outbound_id" in item and item["outbound_id"] not in outbound_ids:
             errors.append(f"{rel}:{number}: unknown outbound_id")
         if not isinstance(item.get("ts"), str) or not valid_timestamp(item["ts"]):
@@ -2452,8 +2493,7 @@ def test_optional_business_profile() -> list[str]:
     filled = parse_yaml(
         template.replace("fixture: template", "fixture: owner", 1)
         .replace("id: replace-me", "id: kimono-rental", 1)
-        .replace('"TODO: One sentence about what the shop offers."', '"Kimono rental and dressing for visitors."', 1)
-        .replace('"@replace_me"', '"@kimono_shop"', 1),
+        .replace('"TODO: One sentence about what the shop offers."', '"Kimono rental and dressing for visitors."', 1),
         name="filled-template",
     )
     leftover: list[str] = []
@@ -2541,14 +2581,14 @@ def test_groups_labels_and_statuses() -> list[str]:
             "a raw status shown to a customer was accepted",
             salon,
             "internal value pending_owner",
-            [("data/conversations/x_70000006.yaml", "Status: waiting for the shop to confirm; not final yet.", "Status: pending_owner.")],
+            [("data/conversations/tg_70000006.yaml", "Status: waiting for the shop to confirm; not final yet.", "Status: pending_owner.")],
             {},
         ),
         (
             "an English summary label in a Japanese reply was accepted",
             kimono,
             "English label",
-            [("data/conversations/x_88001005.yaml", "      日時：2026-12-06", "      When: 2026-12-06")],
+            [("data/conversations/tg_88001005.yaml", "      日時：2026-12-06", "      When: 2026-12-06")],
             {},
         ),
     )
@@ -2649,21 +2689,26 @@ def test_schema_and_mutations() -> list[str]:
         playbook_errors = validate_workspace(missing_playbook)
         if not any("playbook: file does not exist" in item for item in playbook_errors):
             errors.append("missing inventory playbook was accepted")
-        for item in ("read_test", "x_poll"):
+        for item in ("owner_link", "telegram_poll"):
             if not any(item in error for error in live_errors):
                 errors.append(f"live mode without {item} was accepted")
-        first = "data/conversations/x_88001001.yaml"
-        public = "data/conversations/x_88001006.yaml"
+        first = "data/conversations/tg_88001001.yaml"
+        fake_token = "7" * 10 + ":" + "AbCdEfGhIjKlMnOpQrStUvWxYz_-0123456"
         mutations = (
             (
                 "a first reply without disclosure was accepted",
                 "ai_disclosure",
-                [(first, "This is the shop's AI assistant. This message was written by AI, not typed by a person.", "Hello, I am the owner.")],
+                [(first, "This is the shop's AI assistant on Telegram. Replies in this chat are written by AI, not typed by a person.", "Hello, I am the owner.")],
             ),
             (
-                "a generated public reply was accepted",
-                "public_reply",
-                [(public, "這是店家 AI 助理的自動回覆。為了保護您的個人資料，請改用私訊聯絡這個帳號，我們會在私訊繼續。請不要在這裡留下姓名或聯絡方式。", "12/20 下午還有空位，請告訴我姓名和電話。")],
+                "a conversation whose chat is not the customer's private chat was accepted",
+                "private chats",
+                [(first, '  telegram_user_id: "88001001"', '  telegram_user_id: "88001099"')],
+            ),
+            (
+                "the same Telegram update recorded twice was accepted",
+                "stored twice",
+                [(first, "    update_id: 500103\n", "    update_id: 500101\n")],
             ),
             (
                 "a customer message answered twice was accepted",
@@ -2678,7 +2723,12 @@ def test_schema_and_mutations() -> list[str]:
             (
                 "a lease without an expiry was accepted",
                 "lease",
-                [("data/x-sync.yaml", 'holder: ""', 'holder: "poll-run-1"')],
+                [("data/telegram-sync.yaml", 'holder: ""', 'holder: "poll-run-1"')],
+            ),
+            (
+                "a last_update_id that skips unhandled updates was accepted",
+                "last_update_id",
+                [("data/telegram-sync.yaml", "last_update_id: 500206", "last_update_id: 500999")],
             ),
             (
                 "a reminder inside quiet hours was accepted",
@@ -2686,13 +2736,19 @@ def test_schema_and_mutations() -> list[str]:
                 [("business.yaml", '    start: "22:00"\n    end: "08:00"', '    start: "11:00"\n    end: "13:00"')],
             ),
             (
-                "auto_send live without the Automated label was accepted",
-                "Automated label",
-                [
-                    ("business.yaml", "mode: dry_run", "mode: live"),
-                    ("business.yaml", "send_mode: owner_approves_each", "send_mode: auto_send"),
-                    ("business.yaml", "    status: set\n", "    status: not_set\n"),
-                ],
+                "a bot token written into a workspace file was accepted",
+                "bot token",
+                [("business.yaml", "notes_for_agent: |\n", f"notes_for_agent: |\n  Token {fake_token}\n")],
+            ),
+            (
+                "a token_env other than TELEGRAM_BOT_TOKEN was accepted",
+                "token_env",
+                [("business.yaml", "token_env: TELEGRAM_BOT_TOKEN", "token_env: SHOP_TOKEN")],
+            ),
+            (
+                "a customer conversation for the owner's own account was accepted",
+                "owner's Telegram account",
+                [("business.yaml", 'owner_user_id: ""', 'owner_user_id: "88001001"'), ("business.yaml", "    status: not_linked\n    at: \"\"", '    status: linked\n    at: "2026-11-29T10:00:00+09:00"')],
             ),
         )
         for index, (message, needle, edits) in enumerate(mutations):
@@ -2709,10 +2765,20 @@ def test_schema_and_mutations() -> list[str]:
                 target.write_text(body.replace(old, new, 1), encoding="utf-8")
             if applied and not any(needle in item for item in validate_workspace(copy_dir)):
                 errors.append(message)
-    if weighted_length("日本語abc https://example.com/a") != 33:
-        errors.append("weighted_length does not match X's counting")
-    if find_forbidden({"x_event_id": "1863000000000000101"}, "$"):
-        errors.append("an X snowflake id was mistaken for a card number")
+    if find_forbidden({"telegram_user_id": "1234567890123456"}, "$"):
+        errors.append("a long Telegram id was mistaken for a card number")
+    fake = "123456789" + ":" + "A" * 35
+    if not find_secret_text(f"token {fake}", "$"):
+        errors.append("a Telegram bot token in free text was accepted")
+    if find_secret_text("timeout 10:30 and booking BK-2026-0001", "$"):
+        errors.append("ordinary text was mistaken for a bot token")
+    old = chr(88)
+    for sample in (f"Reply on {old} as the shop.", f"see {old.lower()}.com", f"{old.lower()}.handle", f"{old.lower()}_poll"):
+        if not find_old_channel(sample, "$"):
+            errors.append(f"a leftover reference to the dropped channel was accepted: {sample!r}")
+    for sample in ("e.g. a salon", "2 × 3 units", "telegram.poll", "Grok Bot", "max_sends_per_run"):
+        if find_old_channel(sample, "$"):
+            errors.append(f"ordinary text was flagged as the dropped channel: {sample!r}")
     if not find_forbidden({"text": "4111 1111 1111 1111"}, "$"):
         errors.append("a card number in free text was accepted")
     return errors

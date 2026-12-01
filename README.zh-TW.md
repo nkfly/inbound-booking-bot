@@ -2,7 +2,7 @@
 
 這是一套開源框架，讓日本的個人事業主（沙龍、體驗課程、導覽、小旅館、餐廳等）用 AI 協助外國客人預約。
 
-底層的 AI 是 **Grok Bot**：它有自己的電腦、瀏覽器操作、排程，以及包含 X 的連接器。客人使用的管道是 **X**。這個儲存庫是機器人要讀的說明與範本，不是代管的預約網站。第一階段不處理付款。
+底層的 AI 是 **Grok Bot**：它有自己的電腦、瀏覽器操作、排程，以及祕密環境變數。客人使用的管道是店家用 @BotFather 免費建立的 **Telegram 機器人**：客人打開 `t.me/<機器人名稱>` 或掃描 QR code 就能聊天。選擇 Telegram 的原因寫在 [docs/roadmap.md](docs/roadmap.md)。這個儲存庫是機器人要讀的說明與範本，不是代管的預約網站。第一階段不處理付款。
 
 ## 開始
 
@@ -25,7 +25,7 @@
 ```mermaid
 flowchart TD
   customer[外國客人]
-  x[X 的私訊與回覆]
+  tg[Telegram 機器人聊天]
   grok[Grok Bot]
   specs[這套框架的規格]
   config[店家設定]
@@ -33,7 +33,7 @@ flowchart TD
   sites[預約網站與日曆]
   owner[店主]
 
-  customer --> x --> grok
+  customer --> tg -->|getUpdates 輪詢| grok
   grok --> specs
   grok --> config
   grok --> store
@@ -52,8 +52,8 @@ docs/setup.md                設定的關卡
 docs/runtime.md              每一則進來的訊息要做什麼
 docs/inventory.md            用瀏覽器、API 或日曆查空位
 docs/data-model.md           代理程式保存的檔案
-docs/safety.md               揭露、個人資料、取消費、X 規則
-docs/x-channel.md            X 的接收、發送、限制與規則
+docs/safety.md               揭露、個人資料、取消費、Telegram 規則
+docs/telegram-channel.md     BotFather、權杖、接收、發送與限制
 docs/roadmap.md              第二階段的訂金（尚未實作）
 docs/walkthroughs/           設定與對話的實際範例
 config/schemas/              JSON schema
@@ -63,6 +63,7 @@ templates/setup/             同樣語言的設定提示
 examples/kyoto-kimono/       虛構的演練店家
 examples/tokyo-salon/        範例紀錄中的虛構美髮沙龍
 tools/validate.py            只用標準函式庫的檢查
+tools/telegram_api.py        Bot API 呼叫工具，讀取 TELEGRAM_BOT_TOKEN，絕不顯示
 ```
 
 若要新增語言，請在 `templates/messages/` 和 `templates/setup/` 各加一份語系檔，在兩份 `index.yaml` 登記，然後執行驗證。
@@ -79,7 +80,7 @@ python3 tools/validate.py
 
 ## 安全摘要
 
-第一則回覆會說明是 AI，並提供改由人員回覆的選項。機器人不會編造價格或規定，不會在私訊索取卡號，也會在變更外部預約網站之前先問你。店家的責任仍在你身上。細節見 [docs/safety.md](docs/safety.md)。
+第一則回覆會說明是 AI，並提供改由人員回覆的選項。機器人不會編造價格或規定，不會在聊天中索取卡號，機器人權杖只放在祕密環境變數，也會在變更外部預約網站之前先問你。店家的責任仍在你身上。細節見 [docs/safety.md](docs/safety.md)。
 
 ## 授權
 

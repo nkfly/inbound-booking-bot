@@ -13,36 +13,40 @@ languages:
   customer_default: en
 timezone: Asia/Tokyo
 currency: JPY
-x:
-  handle: "@replace_me"
+telegram:
+  # bot_username and bot_id are written after getMe succeeds. The token itself never goes in a file:
+  # it lives only in the TELEGRAM_BOT_TOKEN secret environment variable.
+  token_env: TELEGRAM_BOT_TOKEN
   connected: false
-  accept_dms: true
-  accept_public_replies: true
-  send_mode: owner_approves_each
-  automated_label:
-    status: not_set
-    managing_handle: ""
-  dm_requests_from_everyone: false
-  read_test:
-    status: not_run
+  verified_at: ""
+  owner_user_id: ""
+  owner_link:
+    status: not_linked
     at: ""
+  send_mode: owner_approves_each
+  chat_types:
+    - private
+  profile:
+    description_set: false
+    commands_set: false
   privacy_policy_url: ""
   allowed_link_domains: []
   poll:
-    interval_minutes: 10
-    quiet_interval_minutes: 30
-    dm_page_size: 20
-    max_dm_pages: 2
+    interval_minutes: 5
+    quiet_interval_minutes: 15
+    updates_limit: 50
+    max_batches: 3
+    long_poll_seconds: 0
   quiet_hours:
     enabled: true
     start: "22:00"
     end: "08:00"
     reply_to_inbound: true
   limits:
-    dm_max_chars: 1000
-    max_dm_parts: 3
-    max_dm_sends_per_15_min: 10
-    max_dm_sends_per_day: 300
+    message_max_chars: 1500
+    max_message_parts: 3
+    max_sends_per_run: 30
+    max_sends_per_day: 500
     max_replies_per_conversation_per_hour: 6
     late_reply_after_minutes: 60
     draft_wait_minutes: 30
@@ -50,7 +54,6 @@ safety:
   require_owner_approval_before_external_booking: true
   require_owner_approval_before_external_cancel: true
   never_collect_payment_data_in_chat: true
-  move_personal_details_to_dm: true
 safety_ack:
   recorded: false
   phrase: ""
@@ -71,4 +74,4 @@ reminders:
   no_show_sweep_local_time: "21:00"
 data_dir: data
 notes_for_agent: |
-  Blank workspace copied from the framework templates. Replace every TODO and every replace-me, @replace_me, and example.com value, set fixture to owner, and keep mode dry_run until the owner sends YES GO LIVE. Only the description of what the shop offers is required in the business block. Add a name, kind, operator, or location only if the owner gives one; never write a stand-in for them. Do not put customer data in the public repository.
+  Blank workspace copied from the framework templates. Replace every TODO and every replace-me and example.com value, set fixture to owner, and keep mode dry_run until the owner sends YES GO LIVE. Only the description of what the shop offers is required in the business block. Add a name, kind, operator, or location only if the owner gives one; never write a stand-in for them. Do not put customer data in the public repository, and never write the Telegram bot token into any file.

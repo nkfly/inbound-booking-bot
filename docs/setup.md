@@ -12,7 +12,7 @@ Load: this file.
 
 Clone the framework (see `AGENT.md`, **Where files live**). Create the workspace by copying all of `config/templates/` to a private directory: `business.yaml`, `inventory.yaml`, `faq.yaml`, `handoff.yaml`, and `data/` with its `setup-status.yaml`, `routines.yaml`, `audit.jsonl`, and empty folders. Set `fixture: owner` on the copy. Leave `mode: dry_run`. Save the workspace path and the checkout path in Grok Bot's memory.
 
-Replace every value that starts with `TODO:`, and every stand-in that is not marked TODO because its format forbids it: `replace-me`, `@replace_me`, and `example.com` URLs. The validator rejects all of them, and a postal code `000-0000`, in an owner workspace. Optional fields that the template leaves out stay out until the owner gives a real value; never fill one with a stand-in.
+Replace every value that starts with `TODO:`, and every stand-in that is not marked TODO because its format forbids it: `replace-me` and `example.com` URLs. The validator rejects all of them, and a postal code `000-0000`, in an owner workspace. Never write the Telegram bot token into any workspace file. Optional fields that the template leaves out stay out until the owner gives a real value; never fill one with a stand-in.
 
 Do not copy `examples/` over a real shop. Those folders are fictional and must stay `fixture: example`.
 
@@ -22,7 +22,7 @@ Do not copy `examples/` over a real shop. Those folders are fictional and must s
 | --- | --- |
 | `language` | The owner confirms the setup language and the customer languages. |
 | `business_profile` | `description` says what the shop offers, `business.id` is a real slug, and `timezone` and `currency` are set. Name, kind, operator, postal code, and address are optional and never hold this gate. |
-| `x_connector` | The connector shows the shop account, the send mode is chosen, and the read test passed. Or the owner says `SKIP` and the gate is `skipped_dry_run`. |
+| `telegram_bot` | `getMe` works with the `TELEGRAM_BOT_TOKEN` secret, the send mode is chosen, and the owner link passed. Or the owner says `SKIP` and the gate is `skipped_dry_run`. |
 | `inventory` | Offerings, hours, and at least one enabled source are filled. Hints are real, not `TODO:`. |
 | `faq` | The six required answers are in every customer language, the owner gave the facts, and the owner accepted any translation. |
 | `handoff` | The owner chat channel and the human-reply hours are filled. |
@@ -31,7 +31,7 @@ Do not copy `examples/` over a real shop. Those folders are fictional and must s
 | `validator` | `python3 tools/validate.py <workspace>` prints `OK`. |
 | `go_live` | The owner sends the exact text `YES GO LIVE` after the rows above are done. |
 
-`SKIP` on X is allowed. It keeps `x.connected` false and `mode` `dry_run`. It does not allow go-live.
+`SKIP` on the Telegram step is allowed. It keeps `telegram.connected` false and `mode` `dry_run`. It does not allow go-live.
 
 A gate that cannot finish, such as an FAQ answer the owner does not know yet, is `blocked`. Move on to the next gate and come back later.
 
@@ -68,36 +68,25 @@ Do not ask for a shop name, legal or trade name, kind of business, sole propriet
 
 Leave every field the owner did not give out of the file. Do not write `TODO:` or a made-up value for it. The gate is `done` once `description` is filled.
 
-## 4. X account
+## 4. Telegram bot
 
-Load: `docs/x-channel.md` (**Connect the account**, **Account settings the owner sets**, **Send modes**, and **Human handoff on X** are what this step uses). For the profile bio, read only the `x_profile_bio` line from `templates/messages/{locale}.yaml` for each customer language.
+Load: `docs/telegram-channel.md` (**Create the bot**, **The token**, **Verify the bot**, **Bot profile**, **Owner link**, **Share link**, and **Send modes** are what this step uses). For the bot profile, read only `telegram_bot_description`, `telegram_bot_about`, and the `command_` lines from `templates/messages/{locale}.yaml` for each customer language.
 
-Send `explain_x_permissions`, `explain_x_not_needed`, then `ask_x_connect`.
+Send `explain_telegram`, then `ask_botfather`. The owner creates the bot in their own Telegram app with @BotFather. You never use the owner's personal account.
 
-Use Grok Bot's X connector. The owner signs in on X's screen. Never ask for the X password, and never put a token in a yaml file.
-
-When the connector reports the shop account:
-
-- set `x.handle` and `business.x_handle` to that exact handle, and `x.user_id` to its numeric id
-- set `x.connected` true
-
-If the owner says `SKIP`:
-
-- set `x.connected` false
-- set the gate to `skipped_dry_run`
-- keep `mode: dry_run`
-
-Send `ask_public_replies`. `PUBLIC` sets `x.accept_public_replies` true. `DM ONLY` sets it false. `x.accept_dms` stays true for a shop that wants customers. `safety.move_personal_details_to_dm` stays true whenever public replies are on. Tell the owner that public replies are always the fixed `public_reply` text asking the person to DM.
+If the owner says `SKIP`: set `telegram.connected` false, set the gate to `skipped_dry_run`, keep `mode: dry_run`, and go on to step 5.
 
 Then, in this order:
 
-1. Send `ask_x_send_mode`. `OWNER` sets `x.send_mode: owner_approves_each`. `AUTO` sets `auto_send` only if the owner confirms their Grok Bot settings send X messages without drafts; otherwise keep `owner_approves_each` and say why.
-2. Send `explain_x_automated_label`. Offer the `x_profile_bio` line in the customer languages, with `{managing_handle}` filled. `DONE @handle` sets `x.automated_label.status: set` and `managing_handle`. `NOT NOW` sets `not_set`; that is allowed for `owner_approves_each` but blocks go-live for `auto_send`. Ask for a privacy policy URL if the shop has one, and set `x.privacy_policy_url`.
-3. Send `ask_x_dm_settings`. Set `x.dm_requests_from_everyone` from the answer. If the owner keeps requests closed, say that customers who do not follow the shop may be unable to write.
-4. Send `ask_x_read_test`. When the owner says they sent it, read the shop's DMs with the plugin, once. Do not reply. If you find the message as readable text, set `x.read_test` to `passed` with the time, put the sender's numeric id in `handoff.yaml` as `x_user_id` on the `x_dm` channel, adding that channel with the sender's handle as `target` if there is none, and append `x.read_test`. Otherwise set `failed`, describe what you saw, and help the owner fix it (plugin scopes, credits, or encrypted Chat).
-5. Keep `x.poll`, `x.quiet_hours`, and `x.limits` at the template defaults unless the owner asks. Explain that replies arrive within about `poll.interval_minutes`, slower during quiet hours, and that each poll uses Grok Bot usage and X API credits.
+1. Send `ask_bot_token_form` and open Grok Bot's secret request for a secret named exactly `TELEGRAM_BOT_TOKEN`. The owner pastes the token into that secure form, not into the chat. Never ask for it in chat, never echo it, and never write it to a file or to Grok Bot's memory. If the owner pastes it in chat anyway, do not repeat it; ask them to `/revoke` it in BotFather and save the new one in the form.
+2. On `DONE`, run `python3 tools/telegram_api.py getMe` from the checkout. On success set `telegram.bot_username`, `telegram.bot_id`, `telegram.connected: true`, and `telegram.verified_at`, append `telegram.verified`, and send `confirm_bot_verified`. Then check `getWebhookInfo` and clear a webhook with the owner's OK. On 401 or a missing variable, help the owner save the secret again.
+3. Send `ask_bot_profile`. On `YES`, set the description, about text, and commands as **Bot profile** describes, and record `telegram.profile`. `NOT NOW` leaves it for later; it does not block go-live.
+4. Send `ask_send_mode`. `OWNER` sets `telegram.send_mode: owner_approves_each`. `AUTO` sets `auto_send`. Explain that in `OWNER` mode drafts wait for `SEND`, so replies are only as fast as the owner.
+5. Make a one-time code and send `ask_owner_link`, as **Owner link** describes. When the owner says they did it, read with `getUpdates` (no `offset`). On a match set `telegram.owner_user_id` and `telegram.owner_link` and append `telegram.owner_linked`. Offer a `telegram_owner` channel in `handoff.yaml` (step 7) so notifications and drafts also reach the owner's phone.
+6. Send `explain_share_link` with `{share_link}` set to `https://t.me/<bot username>`.
+7. Keep `telegram.poll`, `telegram.quiet_hours`, and `telegram.limits` at the template defaults unless the owner asks. Explain that replies arrive within about `poll.interval_minutes`, slower during quiet hours, and that each poll uses Grok Bot usage. The Bot API itself is free.
 
-Set the gate to `done` when the account is connected, the send mode is recorded, and the read test passed.
+Set the gate to `done` when `getMe` passed, the send mode is recorded, and the owner link is `linked`.
 
 ## 5. Inventory
 
@@ -138,14 +127,14 @@ Load: `config/templates/handoff.yaml`.
 Send `ask_handoff`. Write `handoff.yaml`:
 
 - `channels` starts with `type: grok_chat`. Owner notifications always go there, and owner commands are accepted there
-- add `x_dm`, `email`, or `phone` only when the owner gives one. Commands are also accepted from the exact `x_dm` handle. Email gets a copy only if Grok Bot has a mail connector that can send. Phone is for the owner's records; you cannot call
+- add `telegram_owner` (the owner's private chat with the bot, only after the owner link passed), `email`, or `phone` only when the owner wants one. Owner commands are accepted from `telegram.owner_user_id` whether or not this channel is listed; the channel only adds copies of notifications and drafts. Email gets a copy only if Grok Bot has a mail connector that can send. Phone is for the owner's records; you cannot call
 - human-reply hours, which may differ from visit hours
 - `inside_hours_wait_minutes`
 - `outside_hours_expectation` in the owner language and every customer language
 - `pause_ai: true`
-- owner commands that include `APPROVE`, `REJECT`, `RELEASE`, `ARRIVED`, `NO-SHOW`, and `PAUSE`. The owner may add words in their language
+- owner commands that include `APPROVE`, `REJECT`, `RELEASE`, `ARRIVED`, `NO-SHOW`, `PAUSE`, `SEND`, `DISCARD`, and `SAY`. The owner may add words in their language
 
-Tell the owner that commands work in their chat with you, not when a customer types them. A conversation can be named by its id (`x:123…`) or by the customer's `@handle`.
+Tell the owner that commands work in their chat with you and in their own Telegram chat with the bot, never when a customer types them. A conversation can be named by its id (`tg:123…`) or by the customer's `@username` when they have one. The owner answers a customer personally with `SAY <conversation id> <message>`, because nobody can type as the bot in the Telegram app.
 
 ## 8. Reminders
 
@@ -186,24 +175,24 @@ Read `docs/runtime.md` before you start a rehearsal. To role-play customers befo
 
 ## 11. Go live
 
-Load: `docs/runtime.md` (**X poll routine** and **Daily sweep**), plus **Inbound discovery** in `docs/x-channel.md`.
+Load: `docs/runtime.md` (**Telegram poll routine** and **Daily sweep**), plus **Inbound discovery** in `docs/telegram-channel.md`.
 
-Send `go_live_question` only when `language`, `business_profile`, `inventory`, `faq`, `handoff`, `reminders`, `safety_ack`, and `validator` are `done`, and `x_connector` is `done`. A skipped X connection cannot go live: go back to step 4 first. `x.connected` must be true. Never send it for `fixture: example` or `fixture: template`.
+Send `go_live_question` only when `language`, `business_profile`, `inventory`, `faq`, `handoff`, `reminders`, `safety_ack`, and `validator` are `done`, and `telegram_bot` is `done`. A skipped Telegram step cannot go live: go back to step 4 first. `telegram.connected` must be true and the owner link `linked`. Never send it for `fixture: example` or `fixture: template`.
 
 Only the exact message `YES GO LIVE` sets `go_live.approved` true, `go_live.phrase` to `YES GO LIVE`, and `go_live.at` to the timestamp. Then set `mode: live` and the `go_live` gate to `done`.
 
 Next, before the validator runs again:
 
-1. Create `data/x-sync.yaml` with `status: ok`, empty cursors, an empty lock, zero counters, and no event ids. Set the DM watermark to the newest DM event that exists now and add that id to `recent_event_ids`, so old conversations are not answered as new. Tell the owner that messages from before go-live are theirs to answer.
-2. Register the `x_poll` routine with the instruction in `docs/runtime.md` and store it in `data/routines.yaml` with its `grok_routine_ref`.
+1. Check `getWebhookInfo` and clear a webhook if one is set. Call `getUpdates` without `offset` and create `data/telegram-sync.yaml` with `status: ok`, an empty lock, zero counters, and `last_update_id` set to the newest `update_id` returned (0 if none), with that id in `recent_update_ids`, so messages from before go-live are not answered as new. Tell the owner how many were waiting; they can answer one with `SAY` once live.
+2. Register the `telegram_poll` routine with the instruction in `docs/runtime.md` and store it in `data/routines.yaml` with its `grok_routine_ref`.
 3. Register one daily Grok Bot routine for the sweep, using the instruction in **Daily sweep** in `docs/runtime.md`. Store it in `data/routines.yaml` with `kind: no_show_sweep`.
 
-Then run the validator. A live workspace without a scheduled poll routine does not pass. If the routine tool fails, say so, set `mode` back to `dry_run`, and do not claim the routine exists. Inbound X messages reach you only through the poll routine (`docs/x-channel.md`); until it runs, the shop is not answering customers, so tell the owner plainly.
+Then run the validator. A live workspace without a scheduled poll routine does not pass. If the routine tool fails, say so, set `mode` back to `dry_run`, and do not claim the routine exists. Inbound Telegram messages reach you only through the poll routine (`docs/telegram-channel.md`); until it runs, the shop is not answering customers, so tell the owner plainly. Telegram keeps unread updates for about a day, so a routine that stops for longer loses messages.
 
-Tell the owner how to stop everything: `PAUSE ALL` in the owner chat, and `RELEASE ALL` to resume.
+Tell the owner how to stop everything: `PAUSE ALL` in the owner chat, and `RELEASE ALL` to resume. Give them the share link again so they can publish it.
 
 Per-booking reminders are created later, when a booking becomes `confirmed`.
 
 ## Resume
 
-If `data/setup-status.yaml` exists, continue at the first gate that is `not_started` or `blocked`. Do not ask finished questions again unless a required value is missing. An absent shop name, operator, kind, or location is not missing. A `skipped_dry_run` X gate is revisited before go-live. If `fixture` is `example`, do not resume toward go-live: explain that the folder is a fictional dry run and offer to start a real workspace from `config/templates/`.
+If `data/setup-status.yaml` exists, continue at the first gate that is `not_started` or `blocked`. Do not ask finished questions again unless a required value is missing. An absent shop name, operator, kind, or location is not missing. A `skipped_dry_run` Telegram gate is revisited before go-live. If `fixture` is `example`, do not resume toward go-live: explain that the folder is a fictional dry run and offer to start a real workspace from `config/templates/`.

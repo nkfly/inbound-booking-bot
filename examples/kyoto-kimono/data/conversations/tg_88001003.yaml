@@ -1,10 +1,11 @@
 schema_version: 1
-conversation_id: "x:88001003"
-channel: x_dm
+conversation_id: "tg:88001003"
+channel: telegram
+telegram_chat_id: "88001003"
 customer:
-  x_user_id: "88001003"
-  handle: "@sam_demo"
-  display_name: "Sam"
+  telegram_user_id: "88001003"
+  username: "@sam_demo"
+  first_name: "Sam"
 detected_language: en
 preferred_language: en
 state: active_ai
@@ -33,8 +34,8 @@ history:
     at: "2026-11-30T15:00:20+09:00"
     role: assistant
     text: |
-      This is the shop's AI assistant. This message was written by AI, not typed by a person.
-      You can keep chatting with the AI to ask questions or make a booking, or you can ask for a person and wait. Reply HUMAN if you want the owner to take over this chat. Reply STOP if you want no more automated messages from this account.
+      This is the shop's AI assistant on Telegram. Replies in this chat are written by AI, not typed by a person.
+      You can keep chatting with the AI to ask questions or make a booking, or you can ask for a person and wait. Send /human (or HUMAN) if you want the owner to take over this chat. Send /stop (or STOP) if you want no more automated messages from this bot.
       Any notes for the shop, such as sizes, access, or the occasion? Reply NONE if there are none. Do not include payment card details.
   - id: m-c2
     at: "2026-11-30T15:01:00+09:00"
